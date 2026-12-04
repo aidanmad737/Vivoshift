@@ -35,6 +35,8 @@ Leave `DATABASE_URL` empty (or set it to `pglite:./.pglite`). The same commands 
 | `npm run db:seed` | Wipes all data and loads the "Demo Bistro" demo (idempotent) |
 | `npm run typecheck` | `tsc --noEmit` over client, server and shared types |
 | `npm run build` | Typecheck, then build the web app into `dist/` |
+| `npm test` | Lab test suite (`tests/lab/`): database rules, API rules, MCP server, health check. In-memory Postgres; no setup |
+| `npm run test:smoke` | Older end-to-end smoke scripts (`server/dev/tests/`) |
 
 The seed builds shifts for the current week and next week in your machine's timezone. Set `SEED_TZ` (for example `SEED_TZ=America/Denver`) to seed for a different zone.
 
@@ -47,6 +49,7 @@ server/              Hono API (stateless; app.ts can be mounted as one serverles
   routes/            One file per resource
   lib/               Conflict checks, notifications, time helpers, the auto-scheduler
   seed.ts            npm run db:seed
+tests/lab/           npm test
 src/                 React app (Vite)
   manager/           Manager app pages
   employee/          Employee app pages
@@ -54,6 +57,8 @@ src/                 React app (Vite)
   chat/              Chat
   components/        Shell, UI kit
 API.md               REST contract
+DECISIONS.md         Why things are the way they are
+docs/lab/            Lab evidence: test output, refusal messages, REPORT.md
 ```
 
 ## Notes
