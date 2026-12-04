@@ -91,18 +91,18 @@ async function approveInTx(
   await assertStillOwned(tx, swap, shift);
   await assertNoOverlap(tx, swap.toPersonId, shift.startTime, shiftEnd(shift), [shift.id]);
   const now = new Date();
-  const [movedShift] = await tx
-    .update(shifts)
-    .set({ personId: swap.toPersonId, updatedAt: now })
-    .where(and(eq(shifts.id, shift.id), eq(shifts.personId, swap.fromPersonId)))
-    .returning();
-  if (!movedShift) throw badRequest('This shift changed while approving. Please try again.');
+  // pending -> approved. The database trigger swap_requests_state_machine (migration 0001) reassigns
+  // the shift to the target as part of this UPDATE; that is the ONLY path by which a swap moves a shift.
   const [approved] = await tx
     .update(swapRequests)
     .set({ status: 'approved', managerMessage: message, updatedAt: now })
     .where(and(eq(swapRequests.id, swap.id), eq(swapRequests.status, 'pending')))
     .returning();
   if (!approved) throw badRequest('Only requests waiting on a manager can be approved or denied');
+  const [movedShift] = await tx.select().from(shifts).where(eq(shifts.id, shift.id)).limit(1);
+  if (!movedShift || movedShift.personId !== swap.toPersonId) {
+    throw badRequest('This shift changed while approving. Please try again.');
+  }
   await tx
     .delete(swapRequests)
     .where(

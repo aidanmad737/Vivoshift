@@ -31,7 +31,7 @@ Leave `DATABASE_URL` empty (or set it to `pglite:./.pglite`). The same commands 
 | Script | What it does |
 |---|---|
 | `npm run dev` | API + web app with hot reload |
-| `npm run db:push` | Creates or updates the tables (`drizzle-kit push`) |
+| `npm run db:push` | Creates or updates the tables, then applies the database rules in `server/db/migrations/0001_db_enforcement.sql` (no overlapping shifts, the swap status machine, the time-off guard). Safe to re-run. |
 | `npm run db:seed` | Wipes all data and loads the "Demo Bistro" demo (idempotent) |
 | `npm run typecheck` | `tsc --noEmit` over client, server and shared types |
 | `npm run build` | Typecheck, then build the web app into `dist/` |
@@ -49,6 +49,7 @@ server/              Hono API (stateless; app.ts can be mounted as one serverles
   routes/            One file per resource
   lib/               Conflict checks, notifications, time helpers, the auto-scheduler
   seed.ts            npm run db:seed
+  db/migrations/     0000 schema, 0001 database-enforced rules (exclusion constraint, triggers)
 tests/lab/           npm test
 src/                 React app (Vite)
   manager/           Manager app pages
