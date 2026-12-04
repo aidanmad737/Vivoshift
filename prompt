@@ -1,0 +1,844 @@
+# Build "Vivoshift": a shift-scheduling web app (one-shot spec)
+
+You are building a complete, working web app from this spec in one pass. Read the whole spec before writing code. Where the spec gives exact copy, colors, numbers or rules, use them exactly. Where it is silent, make a reasonable choice that is consistent with the rest of the app. Do not leave TODOs, stubs or placeholder screens: every feature listed here must work end to end against the database.
+
+---
+
+## 0. What this app is
+
+Chapshift is a staff-scheduling tool for small hourly businesses (restaurants, retail). A **manager** builds the weekly schedule on a drag-and-drop grid, manages people and job roles, keeps a weekly staffing template, can auto-generate a week from that template, and approves time-off and shift-swap requests. **Employees** see their shifts and the whole team's schedule, tick off role tasks on their shifts, request time off, set weekly unavailability, hand shifts to coworkers, and chat.
+
+**Explicitly out of scope** (do not build): login, passwords, sign-up, OAuth, sessions, payments, subscriptions, trials, paywalls, push notifications, email sending, analytics, time clock and geofencing, multiple organizations, employee onboarding, per-user timezone settings.
+
+---
+
+## 1. Tech stack (use exactly this)
+
+- **Frontend:** Vite + React 18 + TypeScript, React Router, TanStack Query for server state, `dayjs` for dates, `lucide-react` for icons (Feather-style). Plain CSS modules or a single CSS file using the design tokens in section 11. Do not use a component library.
+- **Drag and drop:** `@dnd-kit/core`.
+- **Backend:** a small Hono (or Express) API in `/server`, written in TypeScript. Locally it runs with `tsx watch`, and Vite proxies `/api` to it.
+- **Database:** **Neon Postgres** through `@neondatabase/serverless` and **Drizzle ORM** (`drizzle-orm`, `drizzle-kit`). The connection string comes from `DATABASE_URL` in `.env`. Provide `npm run db:push` (drizzle-kit push) and `npm run db:seed`.
+- **Scripts:** `npm run dev` runs the API and Vite together (use `concurrently`). Include `.env.example` with `DATABASE_URL=`.
+- **Deploy-friendly:** keep the API stateless so it can later be mounted as a single serverless function. That is all the deployment work needed.
+- **Real-time:** none. Use TanStack Query polling. Chat thread: every 4s while open. Conversation list, badges and notifications: every 15s. Also refetch on window focus.
+- **Responsive:** one breakpoint. Width < 768px is "mobile".
+
+---
+
+## 2. Identity without auth: the "View as" switcher
+
+There is no login. The app has a single organization.
+
+- A **"View as"** dropdown sits at the top of the sidebar (desktop) or in the top bar (mobile). It lists every person: managers first with a shield icon, then employees A–Z.
+- The selected person is the "current user". Store their id in `localStorage` (`chapshift_current_person`). Default to the first manager.
+- Send it to the API on every request as the header `X-Person-Id`. The API trusts this header and uses it for permission checks (manager-only routes return 403 for non-managers) and for "who did this" fields.
+- If `person.is_manager` is true, render the **Manager app**. Otherwise render the **Employee app**.
+- The Manager app also has an **"Employee View"** button that renders the Employee app as the manager's own person record. A blue banner shows "Viewing as Employee" / "This is a preview of the employee experience." with an "Exit Employee View" button. Background `#EFF6FF`, border `#BFDBFE`, text `#1E40AF`.
+
+---
+
+## 3. Data model (Drizzle schema, Postgres)
+
+Every person, managers included, is one row in `people`. Use `uuid` primary keys with `defaultRandom()` and `timestamptz` defaulting to now. All timestamps are stored in UTC. The UI shows everything in the **browser's local time**.
+
+```
+organization        (single row)
+  id, name (default 'My Restaurant'), created_at
+
+people
+  id uuid pk
+  name text not null
+  email text null
+  is_manager boolean not null default false
+  created_at
+
+roles                       -- job positions, e.g. Server, Cook
+  id serial pk
+  name varchar(100) not null unique
+  color varchar(7) not null          -- hex; the ONLY color source for shifts
+  tasks jsonb not null default []    -- string[]: the checklist for this role
+  created_at, updated_at
+
+person_roles                -- which roles a person is qualified for
+  person_id fk -> people on delete cascade
+  role_id   fk -> roles   on delete cascade
+  primary key (person_id, role_id)
+
+shifts
+  id uuid pk
+  person_id fk -> people on delete cascade        -- always assigned; no open shifts
+  start_time timestamptz not null
+  duration_hours numeric(5,2) not null check (> 0 and <= 24)
+  description text null
+  role_id int null fk -> roles on delete set null
+  tasks_done jsonb not null default []            -- boolean[], same length as role.tasks
+  created_at, updated_at
+  -- end time is NEVER stored: end = start_time + duration_hours
+
+time_off_requests
+  id uuid pk
+  person_id fk cascade
+  start_time, end_time timestamptz not null, check end > start
+  reason text null
+  status text not null default 'pending'   -- 'pending' | 'approved' | 'denied'
+  manager_message text null
+  decided_by uuid null fk -> people
+  created_at, updated_at
+  -- "approved time off" is simply rows with status='approved'. No second table.
+
+unavailability              -- weekly recurring only
+  id uuid pk
+  person_id fk cascade
+  day_of_week int not null check 0..6     -- 0 = Sunday
+  start_time time not null, end_time time not null, check start < end
+  reason text null
+  created_by_manager boolean not null default false
+  created_at
+  unique (person_id, day_of_week, start_time, end_time)
+
+swap_requests               -- one-way handoff of one shift to one named coworker
+  id uuid pk
+  shift_id fk -> shifts on delete cascade
+  from_person_id fk -> people cascade
+  to_person_id   fk -> people cascade
+  status text not null default 'employee_pending'
+     -- 'employee_pending' (waiting on coworker) | 'pending' (waiting on manager)
+     -- | 'approved' | 'denied'
+  manager_message text null
+  created_at, updated_at
+
+preset_template             -- single row: the weekly staffing template
+  id int pk default 1
+  data jsonb not null default {"shifts": []}
+  updated_at
+  -- data.shifts: PresetShift[] (see section 7)
+
+conversations
+  id uuid pk
+  type text not null            -- 'direct' | 'group'
+  name text null                -- groups only
+  admin_person_id uuid null fk -> people   -- groups only; creator by default
+  created_at, updated_at        -- bump updated_at on every new message
+
+conversation_members
+  conversation_id fk cascade, person_id fk -> people cascade
+  last_read_at timestamptz not null default now()
+  primary key (conversation_id, person_id)
+
+messages
+  id uuid pk
+  conversation_id fk cascade
+  sender_id fk -> people on delete set null
+  content text not null check length <= 1000
+  created_at
+
+notifications
+  id uuid pk
+  person_id fk cascade          -- recipient
+  type text not null            -- see section 9
+  title text not null
+  body text not null
+  link text null                -- in-app route to open on click, e.g. '/timeoff'
+  read_at timestamptz null
+  created_at
+```
+
+**Unread messages** for a person in a conversation = messages with `created_at > member.last_read_at` and `sender_id != person`. Opening a thread and each poll while it is open set `last_read_at = now()`.
+
+---
+
+## 4. Business rules (enforce in the API, not only the UI)
+
+1. **No double-booking (hard block).** Two shifts for the same person may not overlap. They overlap unless `a.end <= b.start OR a.start >= b.end`, so back-to-back shifts are allowed. Check this on create, update, move, paste, swap approval and AI batch insert, excluding the shift being edited. Return 409 with `{"error":"overlap","message":"{Name} is already scheduled during this time."}`.
+2. **Approved time-off conflict (soft block).** Creating or moving a shift that overlaps the person's **approved** time off returns 409 `{"error":"time_off_conflict", conflicts:[...]}` unless the request includes `override_conflicts: true`. Use the same overlap formula as rule 1.
+3. **Weekly unavailability conflict (soft block).** Same as rule 2, with error `unavailability_conflict`. Compute it in **the browser's local time**: the client sends its IANA timezone in the `X-Timezone` header, and the server converts the shift start/end to that zone before comparing day of week and time of day. A shift that crosses midnight is checked against both days it touches.
+4. A shift's duration is > 0 and <= 24 hours. Overnight shifts are allowed (an end time at or before the start time means the next day).
+5. **Role and tasks.** When a shift's role is set or changed, set `tasks_done` to all `false`, one entry per role task. When the role is cleared, set it to `[]`. When a role's task list is edited, remap every shift with that role: tasks whose name still exists keep their done flag, new tasks start `false`. Renaming a role needs no remap, because shifts reference `role_id`.
+6. **Deleting a person** cascades their shifts, time off, unavailability, swaps, role links, notifications and conversation memberships. Their messages stay, with the sender shown as "Former member". Block a manager from deleting themselves ("You cannot delete yourself.").
+7. **Deleting a role** removes it from people (cascade) and sets `role_id = null` on its shifts (also set `tasks_done = []`).
+8. **Time off request validation.** End is after start. Start is not in the past ("Cannot request time off for past dates/times"). The request must not overlap the same person's pending or approved requests ("You already have a pending time off request that overlaps with this time period" / "...approved time off that overlaps..."). Here ranges that only touch also count as overlapping.
+9. **Swap rules:**
+   - The requester must own the shift, and the shift must not have ended.
+   - The target must be a different person.
+   - Duplicate guard: no second active request (`employee_pending` or `pending`) for the same shift and target ("You already have a pending swap request with this employee for this shift").
+   - A person may offer the same shift to several coworkers at once. The **first to accept wins**: accepting moves that request to `pending` and **deletes** every other `employee_pending` request for the same shift.
+   - If the target is a manager, the request starts at `pending`.
+   - The coworker **declining deletes** the request.
+   - The requester may cancel (delete) while it is `employee_pending` or `pending`.
+   - Manager **approve:** reassign `shift.person_id = to_person_id`, then set `approved`. Rule 1 applies; if it fails, return the overlap message and leave everything unchanged. Run it in a transaction.
+   - Manager **deny:** set `denied`. The shift is unchanged.
+   - Both decisions accept an optional `manager_message` (max 500 chars).
+10. **Approving time off** does not touch shifts. It sets `status='approved'`, `manager_message` and `decided_by`. Only `pending` requests can be decided. An employee may delete their own request in any status.
+11. **Tasks:** an employee may toggle tasks only on their own shifts. Managers may view task status but toggling is employee-only.
+12. **Messaging:**
+    - A direct conversation is unique per pair. `POST /api/conversations/direct {personId}` returns the existing one or creates it.
+    - A group needs at least 3 members including the creator. If no name is given, it is generated from the first 3 member names joined with ", ", plus " +N" for the rest.
+    - Only a group's admin can rename it, add or remove members, or transfer admin. The admin must transfer admin before leaving.
+    - Anyone may leave a group. Deleting a direct conversation deletes it for both people.
+13. **Retention:** none needed (do not port the 90-day cleanup jobs).
+
+---
+
+## 5. API (REST, JSON, under `/api`)
+
+Design the routes yourself, but cover at least these:
+
+- **people**
+  - `GET/POST /people`; `PATCH/DELETE /people/:id` (manager only, except reading)
+  - `PUT /people/:id/roles` with a full list of role ids
+  - `POST /people/:id/promote` and `POST /people/:id/demote` (toggle `is_manager`; block demoting the last manager)
+- **roles:** `GET/POST/PATCH/DELETE /roles`
+- **shifts**
+  - `GET /shifts?from=&to=` (by `start_time` range)
+  - `POST /shifts` accepts **an array** (bulk) and creates them all or reports per-item errors
+  - `PATCH /shifts/:id`, `DELETE /shifts/:id`
+  - `POST /shifts/bulk-delete {ids}`, `POST /shifts/clear-week {weekStart}`
+  - `PATCH /shifts/:id/tasks {index, done}`
+  - Every write accepts `override_conflicts`
+- **conflicts:** `POST /conflicts/check {personIds, start, durationHours}` returns time-off and unavailability conflicts per person (warning panels use it)
+- **time off:** `GET /time-off` (employees get their own, managers get all), `POST /time-off`, `POST /time-off/:id/decide {action, message}`, `DELETE /time-off/:id`
+- **unavailability:** `GET /unavailability?personId=`, `POST` (accepts an array of days and creates one row per day), `DELETE /:id`
+- **swaps:** `GET /swaps`, `POST /swaps`, `POST /swaps/:id/accept`, `/decline`, `/cancel`, `/decide {action, message}`, and `/accept-and-approve` (for a manager who is the target)
+- **preset:** `GET /preset`, `PUT /preset`
+- **scheduler:** `POST /scheduler/preview {weekStart}` and `POST /scheduler/commit {weekStart, clearFirst, assignments}`
+- **conversations:** `GET /conversations` (with last message, unread count and members), `POST /conversations/direct`, `POST /conversations/group`, `GET /conversations/:id/messages?before=&limit=50`, `POST /conversations/:id/messages`, `POST /conversations/:id/read`, `PATCH /conversations/:id` (rename, transfer admin), `POST/DELETE /conversations/:id/members`, `POST /conversations/:id/leave`, `DELETE /conversations/:id`
+- **notifications:** `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all`
+- **badges:** `GET /badges` returns `{unreadMessages, pendingSwaps, pendingTimeOff, incomingSwaps, unreadNotifications}` for the current person
+
+---
+
+## 6. Manager app
+
+### 6.1 Shell
+
+- **Desktop sidebar:** 216px, white, radius 16, 1px right border `#E5E7EB`.
+  - Header "Chapshift" in 24px bold `#2563EB`, then the View-as dropdown.
+  - Nav, in this order:
+
+    | Label | Icon | Badge |
+    |---|---|---|
+    | Home | home | – |
+    | Schedule | calendar | – |
+    | Preset Schedule | clipboard | – |
+    | Chat | message-circle | unread messages |
+    | Swap | shuffle | swaps in `pending` |
+    | Time Off | clock | pending requests |
+    | People | users | – |
+    | Roles | tag | – |
+    | Settings | settings | – |
+
+  - Nav item: 14px weight 500 `#6B7280`, icon 20px `#374151`, radius 6, padding 12/16. Active: background `#EFF6FF`, text `#2563EB`. Hover: `#F3F4F6`.
+  - Badge: red `#EF4444` pill, min 20px, white 12px bold, shows "99+" above 99.
+  - Footer: an "Employee View" outline-blue button (eye icon).
+  - A **notification bell** with an unread count sits at the top-right of the main area (section 9).
+- **Mobile:** a fixed bottom tab bar, 80px tall, white, top radius 16.
+  - Tabs: Home, Shifts (the schedule), Swap, Time, Chat, More. "More" opens a sheet with Preset Schedule, People, Roles, Settings and Employee View.
+  - Active `#2563EB`, inactive `#6B7280`.
+  - Hide the bar while a chat thread is open.
+- Page background `#F9FAFB`.
+
+### 6.2 Home
+
+- A **Next Shift** card for the manager's own next shift:
+  - "Tuesday, March 4", "9:00 AM • 8h", the description, and a chevron.
+  - Clicking opens the Schedule at that week.
+  - Empty state: "No upcoming shifts" / "Check back later for new schedules".
+- A **Quick Actions** grid of large tiles (icon 32px plus label, min height 120): Schedule, Preset Schedule, Chat, Swap, Time Off, People, Roles, Settings. 4 per row on desktop, 2 on mobile.
+- **Summary stats row** (an improvement on the original): shifts this week, scheduled hours this week, pending time off, pending swaps. Each tile links to its screen.
+
+### 6.3 Schedule (the core screen)
+
+**Top bar:**
+- A view switcher (desktop only): segmented **Daily | Grid | Weekly**. Persist the choice in localStorage `scheduleViewMode`. Default "Daily".
+- A centered week navigator: `‹  Dec 1 - Dec 7, 2026  ›`.
+  - Weeks always start on **Monday**. Prev/next move ±7 days.
+  - Add a **"Today"** button (an improvement).
+- On the right:
+  - a blue **"Auto Schedule"** button (cpu icon) that opens section 6.5;
+  - an **Actions** dropdown with **Clear Week** (red), **Print Schedule** and **Export CSV**.
+- A toolbar row inside each view: a **"Select"** toggle for multi-select delete mode, and a **Role filter** dropdown.
+  - Role filter: "All Roles" or a role with its color dot. It hides shifts whose role differs. Hide the dropdown when there are no roles.
+
+**Shift colors** (use everywhere):
+- If the shift has a role: background = role color at 20% alpha, 1px border in the role color, text `#1A202C`.
+- No role: use an employee palette indexed by a stable hash of person id mod 8, as background / border pairs:
+  1. `#EBF8FF` / `#3182CE`
+  2. `#F0FFF4` / `#38A169`
+  3. `#FFFBEB` / `#D69E2E`
+  4. `#FAF5FF` / `#805AD5`
+  5. `#FFF5F5` / `#E53E3E`
+  6. `#F7FAFC` / `#4A5568`
+  7. `#EDF2F7` / `#2D3748`
+  8. `#E6FFFA` / `#319795`
+- Role tag (pill): background role color + `33` hex alpha, 1px role-color border, 12px semibold text, radius 6.
+
+**A. Daily view: a 4-week calendar**
+- 28 day cards starting at the selected Monday, in 4 rows of 7 (Mon→Sun). Weeks 2–4 get a small `MM/DD - MM/DD` header.
+- Day card: header `Wed, Dec 3`. Today's card gets a 2px `#2563EB` border. Radius 16, min height 120.
+- Each shift that **starts** on the day appears as a compact block: person name, `9 AM - 5 PM` (omit `:00`, so `9:30 AM`), and an inline role tag. Order blocks by person name.
+- Empty card: "No shifts scheduled".
+- Clicking a card opens **Day Detail** for that date. If a shift is on the clipboard, clicking pastes instead.
+- Mobile: a single column with header `Wednesday, December 3 • N shifts`.
+
+**B. Grid view: people × days**
+- Rows = all people A–Z, shown as `First L.`. Columns = Mon–Sun, each header showing the short weekday and date, with today highlighted.
+- Add a **totals column** on the right (hours this week per person) and a **totals row** at the bottom (hours per day). This is an improvement.
+- Cell: one block per shift starting that day, `9 am to 5 pm`, with the role tag (or a grey "+ add role" hint) underneath.
+- **Clicking an empty cell** opens an inline text input (placeholder `9-5, 6a-10p, or 10p-6a`, autofocused). Enter or blur creates the shift using the **quick-entry parser** below. Escape cancels.
+- **Quick-entry parser** (whole hours only, format `H[a|am|p|pm]-H[a|am|p|pm]`):
+  - Both sides have a period: convert to 24h. If end <= start, it is overnight.
+  - Only one side has a period: infer the other. `6a-10` → 6am–10am. `10p-2` → 10pm–2am (flip when the end would be before the start). `10-6a` → 10pm–6am.
+  - No periods:
+
+    | Input | Result | Example |
+    |---|---|---|
+    | both 1–7 | both PM | `1-5` = 13–17 |
+    | both 8–12 | as written | `8-12` = 8am–12pm |
+    | start 1–7, end 8–12 | both +12 | `6-10` = 18–22 |
+    | start 8–12, end 1–7 | end +12 | `9-5` = 9–17 |
+    | start 13–23 | 24h as written | `14-18` |
+
+  - Anything else, or a duration that is not in (0, 24], shows the error: `Please use format like "9-5", "9am-5pm", "6a-10p", or "10p-6a". Overnight shifts (e.g., "10p-6a") are automatically detected.`
+- **Right-click** a shift (or long-press on touch) opens a context menu: Copy Shift, Edit Shift, Delete Shift. Delete asks for confirmation, which is an improvement.
+
+**C. Weekly view: time grid**
+- 7 day columns × 24 hour rows at 56px per hour, with a 60px time gutter (`1 AM … 11 PM`). On load, auto-scroll to 6 AM.
+- Day header: `Mon, Dec 1` plus a small "+" button (opens Create for that day, 09:00–17:00). Today's header text is primary blue.
+- A shift is absolutely positioned at `top = startMinute/60*56`, `height = max(hours*56 - 4, 32)`.
+  - A shift crossing midnight is clipped at 24:00, and its continuation is drawn from 0:00 of the next day with a "(cont.)" label.
+- Shifts with identical start and end are **merged** into one grey block (`#F3F4F6` / `#6B7280`): "N employees", the time, the first 3 names, then "+N more".
+- Up to 3 blocks sit side by side per overlapping cluster. Beyond that, a primary "+N more" badge opens a **Select Shift** modal: a list of name, hours and description that opens Edit.
+- Clicking an empty hour cell opens Create prefilled with that day at `HH:00`–`HH+1:00`. Hour 0 must work.
+- Mobile: a list of day cards instead of the grid.
+
+**D. Day Detail** (reached from Daily)
+- Header: a back chevron and `Wed, Dec 3`.
+- Left sidebar (200px):
+  - a "Create New Shift" button;
+  - "Filter by Employee" chips: "All Employees" plus everyone working that day. Clicking the selected chip again clears it.
+- Right: a 24-hour vertical timeline at 60px per hour. Overlapping shifts are laid out in side-by-side columns. Overnight pieces show at 0.8 opacity with "(cont.)".
+- Clicking a shift opens Edit.
+
+**Interactions (all views):**
+- **Click a shift** to open the Edit modal. A merged block opens Select Shift first.
+- **Drag and drop:**
+  - Mouse: 200ms long-press, then drag. Touch also works. A floating preview follows the pointer with a badge like `Wed, Dec 3 9 AM`, or "Invalid drop". The original block fades to 0.4.
+  - Weekly: drop on a day+hour. The new start is that hour at :00, and the duration is kept.
+  - Daily: drop on a day. The hour and minutes are kept.
+  - **Grid: drop on a person+day cell. This changes the day AND reassigns the person.** The time is kept.
+  - While dragging in Weekly, tint valid empty cells blue (`#93C5FD` at 70%). Tint cells red (`#FCA5A5` at 60%) where the dragged person has approved time off.
+  - Update optimistically, roll back on error, and show the API's message as a toast.
+  - Dragging a merged block moves every shift in it.
+- **Copy/paste:**
+  - Copy sources: a small copy icon on hover (top-right of a block), Ctrl/Cmd+C on the selected shift, or the context menu.
+  - After copying, show a bottom-right green card: "Shift Copied!" / "Hover over a cell and press Ctrl+V to paste, or click a day. Press Esc to cancel." The clipboard persists until Esc, so the shift can be pasted many times.
+  - Paste:
+    - Weekly: into the hovered empty hour.
+    - Daily: into the hovered or clicked day, keeping the time.
+    - Grid: into the hovered cell, **onto that row's person**, keeping the time.
+  - On a time-off or unavailability 409, show the **conflict modal** (below).
+- **Select mode:** a "Select" toggle (turns into "Cancel"). Clicking blocks toggles selection: background `#FEE2E2`, 2px `#EF4444` border, and a checkbox. While in this mode, drag and copy are disabled.
+  - A red "Delete N Shift(s)" button appears. It asks for confirmation, deletes, then shows a toast "Successfully deleted N shifts".
+- **Clear Week:** confirm "Clear Schedule" / "Are you sure you want to clear all shifts for the week of {range}? This action cannot be undone." with a red "Clear All" button.
+  - It deletes every shift whose start falls within Mon 00:00–Sun 23:59:59 local time.
+  - Result: "Successfully cleared N shifts from the week", or "No Shifts" / "There are no shifts to clear for the selected week."
+- **Undo** (an improvement): keep an in-memory stack of the last 20 schedule operations (create, update, move, delete, bulk delete, clear). Ctrl/Cmd+Z reverses the last one by calling the API.
+- **Conflict modal** ("Schedule Conflict Detected"):
+  - A monospace list:
+    - `• Name: Monday 09:00-17:00 (reason)` for unavailability
+    - `• Name: Has approved time off: {start} - {end} ({reason})` for time off
+  - Then `Shift: Monday 09:00-17:00`, and "Do you want to schedule anyway and override these conflicts?"
+  - Buttons: **Cancel** and a red **Schedule Anyway**, which retries with `override_conflicts:true`.
+  - Overlap (409 overlap) cannot be overridden. Show it as an error toast.
+
+**Create Shift modal** (title "Create New Shift"; desktop: centered card, max width 600; mobile: full-screen sheet):
+- Two tabs: **Single** (the default when opened from a cell) and **Recurring**.
+- **Common fields:**
+  - **Role (optional):** "No Role" plus each role with a color dot. Picking a role **filters the people list** to people who have it. If nobody does: `No employees found with the "X" role. Please select a different role or assign employees to this role first.`
+  - **People:** a searchable checkbox list (search by name or email, "N selected" badge, max height 250). Each row shows the name and role tags.
+  - **Times:** Hour 1–12, minute in 5-minute steps, AM/PM. An end of 12:00 AM means midnight (end of day).
+  - **Description (optional):** 3 lines, placeholder "Enter shift description...".
+- **Single tab:** a start date (date input), start time and end time.
+  - Show `Duration: X.X hours`. An end at or before the start means overnight, shown with the label "(ends next day)".
+  - Duration over 24h is rejected.
+- **Recurring tab:**
+  - Explainer: "Example: schedule John on Mon, Wed, Fri from 5pm to 11pm across a date range and he'll be scheduled every Mon, Wed and Fri in that range."
+  - Fields: date range (start, end), start/end time, and Days of Week chips (Mon Tue Wed Thu Fri Sat Sun).
+  - It generates one shift per selected person per matching date. **Parse dates in local time**, so weekdays never shift by one.
+  - Validation, in order: "Please select at least one employee.", missing dates, "Please select at least one day of the week for the shifts.", missing times.
+- **Live conflict panels** (warnings, not blocking), recomputed when people or times change. They call `/conflicts/check`.
+  - "Time Off Conflicts Detected" lists each person's approved **and pending** time off that overlaps.
+  - "Unavailability Conflicts Detected" lists Day / Time / Reason.
+  - Footer: "You can still create the shifts, but consider the conflicts when scheduling."
+- **Submit:**
+  - Create everything in one bulk call.
+  - If the API returns soft conflicts, show the conflict modal for the whole batch. "Schedule Anyway" resubmits with override.
+  - Results: "Successfully created N shift(s)!", "Partial Success" (listing the failed names and reasons), or "Error".
+
+**Edit Shift modal** (title "Edit Shift"):
+- **Task Completion Status**, read-only: the role's tasks with checks from `tasks_done`, or `No tasks defined for the "X" role`.
+- Role dropdown.
+- **Person dropdown.** Reassigning is allowed here, which is an improvement.
+- Start date and time, end time, duration display, and description.
+- Buttons:
+  - **Delete Shift**, with confirmation: "Delete Shift" / "Are you sure you want to delete this shift? This action cannot be undone."
+  - **Update Shift**. Soft conflicts show the conflict modal.
+
+**Print Schedule:** open a print-optimized view of the selected week in a hidden iframe and call `print()`.
+- Portrait, 0.5in margins, 10px font.
+- Header: the org name, `Mon, Dec 1 - Sun, Dec 7`, and `Generated: {date time}`.
+- Table: an Employee column plus one column per day. Each cell lists `9:00 AM - 5:00 PM`, `8.0 hrs` and the italic description; an empty cell shows `-`. Only people with shifts that week appear.
+- A Summary grid: `Name: N shifts, X.X hrs`, **computed for that week only**.
+- Footer: "Generated by Chapshift".
+
+**Export CSV:** download `schedule-YYYY-MM-DD.csv` with the columns Employee, Date, Start, End, Hours, Role, Description.
+
+### 6.4 Preset Schedule (weekly staffing template)
+
+- Title "Preset Schedule Template". Subtitle "Create a staffing roadmap to plan how many employees and roles you need for each shift".
+- A red "Clear Template" button, shown when the template is not empty, with confirmation.
+- 7 columns, Monday→Sunday (horizontal scroll on mobile). Each column has the day name and a "+" button; empty columns show "No shifts".
+- Card:
+  - `9:00 AM - 5:00 PM` and `8.0h`;
+  - a trash icon (asks for confirmation);
+  - the description;
+  - role tags like `2 - Cashier`.
+  - Clicking the card opens Edit.
+- **Modal:**
+  - Titles: "Create Preset Shift - Monday" / "Create Preset Shift - N Days" / "Edit Preset Shift - Monday".
+  - Start and end time pickers.
+  - Days-of-week chips, shown only when creating; one preset is created per selected day.
+  - Description (optional).
+  - **Staffing Requirements**: "Set how many employees of each role you need for this shift". One row per role with a color dot, the name, and a − [n] + stepper (minimum 0).
+  - With no roles, show: "No roles available. Create roles on the Roles page first."
+  - Validation: end must be after start (no overnight presets), at least one day, and at least one role with count > 0.
+- `PresetShift = { id, dayOfWeek (0=Sun), startTime "HH:MM", endTime "HH:MM", durationHours, description?, roles: [{roleId, count}] }`.
+- Sort by day (Mon→Sun), then by start time. **Auto-save** on every change with `PUT /preset`, showing a subtle "Saved" indicator.
+
+### 6.5 Auto Schedule (deterministic; no AI or LLM calls)
+
+**Modal "Auto Schedule":**
+1. A week picker, defaulting to the week currently shown in the Schedule.
+2. A checkbox "Clear existing shifts first" with the hint "Deletes all shifts for this week before scheduling".
+3. Info: "Builds the week from your preset template, assigning people based on their roles, unavailability, time off and hours."
+4. **Generate Preview**, which calls `POST /scheduler/preview`.
+5. The preview shows a badge `N shifts | M conflicts`. Cards are grouped by `Monday 09:00 - 17:00` and list `• Name (Role)`. A "Conflicts" card lists the messages.
+6. Buttons: **Back** and **Confirm & Create Shifts**, which calls `POST /scheduler/commit`.
+   - Commit does everything in one transaction: optionally clear the week, then insert all shifts, re-checking rule 1.
+   - Each shift gets description `"{roleName} - {dayName}"`, its `role_id` and `tasks_done` reset.
+   - Afterwards, close the modal, refresh, and show a persistent bottom-right **"Scheduling Conflicts"** card (warning border, an X to close) listing the conflicts.
+
+**Algorithm (server side), implement exactly:**
+- Inputs:
+  - the preset shifts in sorted order;
+  - all people with their roles;
+  - everyone's unavailability;
+  - approved time off overlapping the week;
+  - and, unless clearing, **the shifts that already exist that week** (an improvement: treat them as busy time, and count their hours toward the cap).
+- State per person: `weekHours` and `weekShifts`, seeded from existing shifts. Also a `scheduledDates` set.
+- For each preset shift:
+  - `date = weekStart(Mon) + (dow == 0 ? 6 : dow - 1)` days. Track `assignedHere` as an empty set.
+  - For each role requirement `{roleId, count}`, in order:
+    1. A **candidate** must satisfy all of these:
+       - not already scheduled on this date (**max 1 shift per person per day**);
+       - not in `assignedHere`;
+       - has the role;
+       - no unavailability on that weekday overlapping the time range;
+       - no approved time off overlapping it;
+       - no overlap with any existing shift;
+       - `weekHours + duration <= 40` (**40-hour weekly cap**).
+    2. Score each candidate: `150 + max(0, 40 - weekHours) + (weekShifts == 0 ? 100 : 0)`. Pick the top `count`. Break ties by fewest `weekShifts`, then by name.
+    3. For each pick: record the assignment, add the person to `assignedHere` and `scheduledDates`, and update `weekHours` and `weekShifts` **immediately**, so later choices balance the load.
+    4. If there are no candidates, add the conflict `"{Day} {Mon D, YYYY} {HH:MM}-{HH:MM}: No available employees for {Role}"`. If there are fewer than `count`, add `"...: Need {count} {Role}, only found {n}"`.
+- Afterwards, for each person with 0 shifts and no time off that week, add the conflict `"{Name} has no shifts scheduled this week"`.
+- Return `{assignments, conflicts}`.
+
+### 6.6 Swap requests (manager)
+
+- Sections: "Pending Requests (n)" (`pending` and `employee_pending`), then "Approved Requests (n)", then "Denied Requests (n)". Use a responsive card grid: 1 column under 800px, 2 at 800px and up, 3 at 1200px and up.
+- Empty state: "No Pending Shift Swap Requests" / "Employee shift swap requests awaiting your approval will appear here" (shuffle icon).
+- Card:
+  - Title `{From} → {To or "You"}`.
+  - Status pill:
+
+    | Status | Label | Color |
+    |---|---|---|
+    | `employee_pending` | Waiting on Employee | `#2563EB` |
+    | `pending` | Waiting on Manager | `#F59E0B` |
+    | `approved` | Approved | `#10B981` |
+    | `denied` | Denied by Manager | `#EF4444` |
+
+  - Rows: "Shift: Tue, Mar 4, 2025 at 9:00 AM", "Duration: N hours", "Note:" (the shift description), "Manager Note:".
+  - "Requested: {date}".
+- Buttons:
+  - **Deny** and **Approve** on `pending` requests.
+  - **Decline** and **Accept & Approve** on `employee_pending` requests where the current manager is the target.
+  - None otherwise.
+- The confirm modal has an optional "Message (optional):" field (max 500 chars, placeholder "Enter a message for the employee...").
+  - Approve text: "...This will reassign the shift to the new employee."
+- Toasts: "Shift swap request approved - shift reassigned!", "Shift swap request denied", "Swap request accepted and approved successfully!".
+
+### 6.7 Time Off (manager)
+
+- Sections:
+  - "Pending Requests (n)";
+  - "Upcoming Approved Time Off (n)" (end > now, sorted by start);
+  - "Past Approved (n)", collapsed by default (an improvement);
+  - "Denied Requests (n)".
+- Card:
+  - the person's name and a status pill (pending clock `#F59E0B`, approved check-circle `#10B981`, denied x-circle `#EF4444`; pill background is the color + `20`);
+  - rows for Start, End, Reason and Manager Note;
+  - "Requested: …".
+  - Pending cards get **Deny** and **Approve** buttons, side by side and full width.
+- **Improvement:** a pending card also shows "⚠ Conflicts with N scheduled shift(s)" when the person has shifts inside the range, with a list of them.
+- The confirm modal has the same optional message field.
+
+### 6.8 People
+
+- Header "People", with **"+ Add Person"**.
+- A responsive card grid. Each card shows:
+  - the name (18px semibold) and email (blue);
+  - a "Manager" badge if applicable;
+  - role tags;
+  - "Unavailable:" with up to 3 grey tags like `Monday 09:00-17:00`, then "+N more";
+  - a gear menu with Edit, Roles, Unavailability, Make Manager / Remove Manager, and Delete (red; hidden for yourself).
+- **Add/Edit person modal:** Name (required), Email (optional, validated), a Manager checkbox, and role checkboxes.
+  - Add a **"Bulk add"** option: a textarea with one name per line, or "Name, email" per line.
+- **Roles modal:** "Manage Roles - {name}". Checkbox rows show the role tag and its tasks as bullets. Changes save immediately.
+  - Empty: "No roles created yet. Create a role first to assign to employees."
+- **Unavailability modal:** "Unavailability - {name}", with "+ Add Period" and a list of `{Day}s`, `9:00 AM - 5:00 PM`, the reason, "Added by manager/employee" and a trash icon (with confirmation).
+  - The add form has Days chips (multi-select, with All Days / Weekdays / Weekends shortcuts), Start and End, and Reason. It saves with `created_by_manager=true`.
+- **Delete:** confirm `Are you sure you want to delete "{name}"?` with the warning box: "This will permanently remove: • All their assigned shifts • All their time-off records • All their pending requests. This action cannot be undone."
+
+### 6.9 Roles
+
+- Header "Role Management" with "+ Add Role".
+- A card grid. Each card shows the role tag, Edit and Delete buttons, and "Tasks:" chips.
+- Empty state: "No roles created yet" / "Add your first role to get started".
+- **Create/Edit modal:**
+  - **Role Name** (placeholder "Enter role name (e.g., Server, Cook)").
+  - **Role Color:**
+    - a preview circle with the hex value;
+    - 6 quick swatches `#3B82F6 #EF4444 #10B981 #F59E0B #8B5CF6 #EC4899` (default `#3B82F6`);
+    - a "+" that opens a picker with 16 presets (`#3B82F6 #EF4444 #10B981 #F59E0B #8B5CF6 #EC4899 #06B6D4 #84CC16 #F97316 #6366F1 #14B8A6 #A855F7 #E11D48 #059669 #DC2626 #7C3AED`) plus a Tailwind 500/600/700 grid.
+  - **Tasks:** an input ("Enter a task (e.g., Take orders, Clean tables)") with an Add button or Enter. Duplicates are ignored, and each task is a chip with ×.
+  - In Edit only, **"Assign Employees"**: a searchable checkbox list that applies immediately.
+- **Delete:** `Are you sure you want to delete "{name}"? This will permanently remove this role from all employees and cannot be undone.`
+- Show errors as toasts, never silently.
+
+### 6.10 Settings
+
+- Organization name (editable).
+- "Export all data (JSON)" and "Import data (JSON)" for backup and restore.
+- "Reset demo data" re-runs the seed after a confirmation.
+
+---
+
+## 7. Employee app
+
+### 7.1 Shell
+
+- **Desktop sidebar:** "Chapshift", the View-as dropdown, and nav items:
+
+  | Label | Icon | Badge |
+  |---|---|---|
+  | Home | home | – |
+  | My Shifts | calendar | – |
+  | Swap | shuffle | incoming swaps in `employee_pending` |
+  | Time Off | clock | – |
+  | Chat | message-circle | unread messages |
+  | Profile | user | – |
+
+  - Footer card: "Need Help?" / "Contact your manager for assistance with scheduling and time off requests."
+- **Mobile:** bottom tabs Home, Shifts, Swap, Time, Chat, Profile.
+- The notification bell appears here too.
+
+### 7.2 Home
+
+- A **Next Shift** card: "Tuesday, March 4", "9:00 AM • 8h", the description, and a chevron. It opens that day's detail.
+  - Empty: "No upcoming shifts" / "Check back later for new schedules".
+- A **Quick Actions** 2-column grid: My Shifts, Swap, Time Off, Chat, Profile.
+
+### 7.3 My Shifts
+
+There is a segmented toggle: **My Shifts | All Shifts**.
+
+**My Shifts:**
+- A "Next 7 Days Summary" card with two stats: "My Shifts" (count) and "My Hours" (`Nh`), covering today through today+6.
+- Below it, a **14-day list starting today**.
+  - A top divider `{today} - {next Saturday}`, then a "Week of {Sun} - {Sat}" divider before each Sunday.
+  - Each row shows the weekday and short date on the left. On the right:
+    - nothing for no shifts;
+    - for one shift: `9:00 - 17:00`, `8h` and the role;
+    - for several: `N shifts` and `X.Xh total`.
+  - Clicking a row opens Day Detail.
+
+**All Shifts:**
+- A team grid for the week: rows are people (`First L.`), columns are Mon–Sun, with week navigation and today highlighted.
+- Cells show compact times (`9a`–`2:30p`) and a role tag.
+- Clicking a shift opens Day Detail.
+
+**Day Detail:**
+- A back chevron and "Weekday, Month D".
+- One card per shift starting that day: the person's name, Start, End, "Duration: N hours", Role and Description.
+- **Task checklist:** when the shift has a role with tasks, show "Tasks for {role}:" with checkboxes. They are toggleable **only on your own shift** and save immediately.
+- **Swap button** on your own shifts:
+  - "Request Swap" when available;
+  - disabled "Past Shift" if the shift has ended;
+  - disabled "Swap Requested" if an active request exists (`employee_pending` **or** `pending`).
+- Empty: "No shifts scheduled for this day".
+
+### 7.4 Swap
+
+- A primary button "Choose a Shift to Swap" opens a picker listing **your own** upcoming shifts.
+- **Request Swap modal:**
+  - Header: Cancel | "Request Shift Swap" | Submit. Submit is disabled until a person is selected.
+  - A shift summary card: date and time, duration, role tag, description.
+  - "Select employee to swap to": search (name or email) and a list of everyone else, showing role tags and a ✓ on the selected row.
+  - **Improvement:** mark people who are busy, on approved time off, or unavailable at that time with a grey "Busy" or "Unavailable" label. They can still be selected, but show a warning.
+  - "How Shift Swaps Work":
+    1. "Your swap request will be sent to the employee you are swapping with"
+    2. "If they accept, the swap will be sent to the manager for approval"
+    3. "If the manager approves, the swap will be completed"
+- **List:** pending items first, then denied, then approved, with dividers between them.
+  - Empty pending: "No pending requests" / "Choose a shift above to request a swap".
+- **Card:**
+  - Title "{From} → You" (incoming) or "You → {To}" (outgoing).
+  - Status badge:
+    - `employee_pending`: "Waiting on coworker" (blue)
+    - `pending`: "Waiting on manager" (yellow)
+    - `approved`: "Approved" (green)
+    - `denied`: "Denied" (red)
+  - Left color bar.
+  - "Shift: Tue, Mar 4, 2025 at 9:00 AM", "Duration: N hours", "Manager Note:" once decided, "Requested: {date}".
+- **Actions:**
+  - Incoming `employee_pending` requests get **Decline** and **Accept**.
+  - Outgoing active requests get a trash icon, with the confirm "Cancel Swap Request?" / "Are you sure you want to cancel this shift swap request? This action cannot be undone." and the buttons "No, Keep It" / "Yes, Cancel".
+
+### 7.5 Time Off
+
+There is a segmented toggle: **Time Off | My Unavailability**.
+
+**Time Off:**
+- A "Request New Time Off" button opens a modal:
+  - Start date and time (default today 09:00) and End date and time (default today 17:00). Ranges can be partial-day or multi-day.
+  - "Reason (Optional)", placeholder "Enter reason for time off request...".
+  - A live "Duration: X days Y hours".
+  - An inline error: "End date/time must be after start date/time".
+  - Info: "Submit a request for time off. Your manager will review and approve or deny your request. You'll be notified of the decision."
+  - A "Submit Request" button.
+  - Auto-adjust rules:
+    - Moving the start past the end moves the end along with it.
+    - If both fall on the same day and end <= start, set end = start + 1h.
+- **List:** sections Pending, Denied and Approved, each with its own empty state:
+  - "No pending requests" / "Your pending requests will appear here"
+  - "No denied requests" / "Denied requests will appear here"
+  - "No approved time off" / "Once your requests are approved, they'll appear here"
+- **Card:**
+  - Title = the reason, or "Time Off Request".
+  - Start, End, "Manager Note:", "Requested: …".
+  - A trash icon. Deleting is allowed in any status, with the confirm "Delete Request" / "Are you sure you want to delete this time off request?".
+- Toasts: "Time off request submitted successfully!" and "Request deleted successfully".
+
+**My Unavailability:**
+- A list of `{Day}s`, `9:00 AM - 5:00 PM`, the reason, "Added by manager" / "Added by you", and a trash icon (with confirmation).
+- Empty: "No unavailability periods set" / "Add times when you're not available to work".
+- An "Add Unavailability" modal:
+  - Days of Week: "All Days", "Weekdays" and "Weekends" shortcuts plus 7 checkboxes. Monday is selected by default.
+  - Start and End (default 09:00–17:00).
+  - Presets: "All Day" (00:00–23:59), "Morning" (00:00–12:00), "Night" (17:00–23:59).
+  - Reason (optional).
+  - Info: "You will be marked as unavailable during this weekly recurring time period."
+  - It creates one row per selected day. Toast: "Unavailability added for N day(s)".
+- **Improvement:** allow editing an existing period (time and reason).
+
+### 7.6 Profile
+
+- The person's name and email (editable by the employee).
+- A "My Roles" card with role tags, or "No roles assigned yet".
+
+---
+
+## 8. Chat (shared by both apps)
+
+- **Layout:**
+  - Desktop: a **split pane**, with the conversation list on the left (320px) and the thread on the right. This is an improvement.
+  - Mobile: list and thread are separate screens.
+- **Conversation list:**
+  - Each row: a 48px round avatar (initials for a direct chat; a `users` icon on a blue tint for a group), the name, a relative time ("Just now" under 1h, `h:mm` under 24h, the weekday under 7 days, otherwise "Mon D"), a 1-line preview, and an unread pill (blue, "99+" cap). The preview is bold when unread.
+  - Header: a pencil icon for New Message.
+  - Empty: "No conversations yet" / "Start a conversation with someone in your organization", with a "Start Conversation" button.
+- **New Message modal:**
+  - Tabs **Direct | Group**, a "Search people..." box, and "N members found" (or "N selected (min 2)").
+  - Direct: clicking a person opens or creates the direct chat.
+  - Group: checkboxes, "Group name (optional)", and a Create button (enabled at 2+ selected).
+- **Thread:**
+  - Header: back button (mobile), the title (the other person's name, or the group name), and for groups "N members" plus a gear icon.
+  - Messages are chronological and auto-scroll to the bottom. A "Load more messages" button pages back 50 at a time.
+  - Bubbles: your own on the right in blue `#2563EB` with white text; others on the left in `#F3F4F6`.
+  - Group consecutive messages from the same sender within 5 minutes. In groups, show the sender's name above the first bubble of each run.
+  - Each bubble shows a time (`h:mm AM`).
+  - Empty: "No messages yet" / "Start the conversation by sending a message".
+- **Input:** multiline, placeholder "Type a message...", max 1000 chars, a round send button (disabled when empty). Enter sends; Shift+Enter adds a newline. It grows up to 120px.
+  - Sending is optimistic: the message appears immediately and is removed with an error toast if the send fails.
+- **Direct chat "..." menu:** Search in Conversation (client-side filter that jumps to the match) and Delete Conversation (with confirmation).
+- **Group settings modal:**
+  - Group Name: editable by the admin. Others see "Only the admin can change the group name".
+  - "Members (N)": each row shows the name, "(You)", and "Admin"/"Member".
+    - The admin sees a red ✕ to remove a member (with confirmation) and an "Add Members" sub-screen.
+  - Admin actions: "Transfer Admin Rights" and "Leave Group". When the admin tries to leave, force "Transfer Admin & Leave Group" with the copy "You must transfer admin rights to another member before leaving the group."
+- **Seeded org-wide group:** the seed creates a group named **"Everyone"** with all people, admin = the first manager. New people are auto-added to it.
+
+---
+
+## 9. In-app notifications (replaces push and email)
+
+- A bell icon at the top-right shows the unread count. Clicking opens a dropdown panel (360px) listing notifications newest first.
+- Each item: an icon by type, the title, the body, a relative time, and an unread dot. Clicking marks it read and navigates to `link`.
+- There is a "Mark all as read" link. Empty: "You're all caught up".
+- **Create notifications server-side on these events.** Send manager notifications to **every** manager.
+
+| Event | Recipient | Title | Body |
+|---|---|---|---|
+| Time off requested | all managers | 📅 New Time-Off Request | `{name} requested time off from {Mar 3, 9:00 AM} to {Mar 5, 5:00 PM}` |
+| Time off decided | requester | ✅ Time-Off Approved / ❌ Time-Off Denied | `Your time-off request ({Mar 3} - {Mar 5}) was approved` (or `denied`), plus `\nMessage: {msg}` if there is one |
+| Swap requested | target coworker | 🔄 Shift Swap Request | `{from} wants to give you their shift on {Mar 4, 9:00 AM}` |
+| Swap accepted by coworker | requester + all managers | 🔄 Swap Awaiting Approval | `{to} accepted your shift on {date}; waiting for manager approval` (requester) / `{from} wants to swap their shift ({desc}) on {date} with {to}` (managers) |
+| Swap declined | requester | Swap Declined | `{to} declined your swap request for {date}` |
+| Swap decided | requester and target | ✅ Shift Swap Approved / ❌ Shift Swap Denied | `Your shift swap request ({date}) was approved/denied`, plus the message |
+| Shift created, moved, reassigned or deleted by a manager (not by Auto Schedule) | affected person(s) | Schedule Updated | e.g. `You were scheduled {Tue, Mar 4, 9:00 AM–5:00 PM}` / `Your shift on {date} was moved to {date time}` / `Your shift on {date} was removed` |
+| Auto Schedule committed | each scheduled person | 🗓 New Schedule Posted | `You have N shifts for the week of {Dec 1 - Dec 7}` |
+
+Chat messages do **not** create notifications; they only drive the unread badge.
+
+**Shift reminder:** if the current user has a shift starting within the next 2 hours, show a dismissible banner at the top of their Home: "⏰ Your shift starts in 1h 20m (9:00 AM)". It is computed client-side.
+
+---
+
+## 10. Seed data (`npm run db:seed`, idempotent: truncate and reseed)
+
+- Organization: **"Demo Bistro"**.
+- Roles, each with 3 tasks:
+  - Manager `#8B5CF6`: Open store, Count drawer, Close out
+  - Server `#3B82F6`: Set tables, Take orders, Clean section
+  - Cook `#EF4444`: Prep line, Cook orders, Clean grill
+  - Cashier `#10B981`: Open register, Handle payments, Balance drawer
+  - Prep Cook `#F59E0B`: Chop vegetables, Portion proteins, Label containers
+  - Dishwasher `#6366F1`: Run dish machine, Restock plates, Mop kitchen
+- People:
+  - 2 managers: Alex Rivera (Manager), Jordan Lee (Manager, Server).
+  - 9 employees with realistic names, each with 1–2 roles, covering every role at least twice.
+  - Everyone has an email `firstname@demobistro.test`.
+- A full **preset template**:
+  - Mon–Sun: a Lunch 10:00–16:00 block (2 Server, 1 Cook, 1 Cashier, 1 Dishwasher) and a Dinner 16:00–22:00 block (3 Server, 2 Cook, 1 Cashier, 1 Dishwasher).
+  - Fri and Sat dinner get +1 Server.
+  - Weekdays add a Prep 07:00–11:00 block (1 Prep Cook).
+- Shifts for the **current week and next week**, generated by running the Auto Schedule algorithm so the seed respects all the rules.
+- Unavailability for 4 people. Examples: "Tuesdays 17:00–22:00 (Class)", "Sundays all day (Church)".
+- Time off: 2 pending (future), 1 approved (next week), 1 denied.
+- Swaps: 1 `employee_pending`, 1 `pending`, 1 approved.
+- Chat:
+  - The "Everyone" group with about 6 messages.
+  - 1 direct chat between a manager and an employee with about 4 messages.
+  - A "Kitchen" group (the cooks plus a manager) with about 3 messages.
+- About 5 notifications spread across people, some unread.
+
+---
+
+## 11. Design system
+
+Use these tokens as CSS variables.
+
+**Colors:**
+
+| Token | Value |
+|---|---|
+| primary | `#2563EB` |
+| primary-dark | `#1D4ED8` |
+| primary-light | `#3B82F6` |
+| primary-tint | `#EFF6FF` |
+| success | `#10B981` |
+| success-light | `#D1FAE5` |
+| warning | `#F59E0B` |
+| error | `#EF4444` |
+| error-light | `#FEF2F2` |
+| background | `#F9FAFB` |
+| surface | `#FFFFFF` |
+| border | `#E5E7EB` |
+| border-strong | `#D1D5DB` |
+| text | `#111827` |
+| text-secondary | `#6B7280` |
+| text-tertiary | `#9CA3AF` |
+
+Greys follow Tailwind's gray-50…900.
+
+**Scales:**
+- Spacing: 4, 8, 12, 16, 20, 24, 32, 40.
+- Radius: 6, 8, 12, 16, 20, full.
+- Font sizes: 12, 14, 16, 18, 20, 24, 30.
+- Weights: 400, 500, 600, 700.
+- Font: the system font stack.
+
+**Shadows:**
+- sm: `0 1px 2px rgba(0,0,0,.05)`
+- md: `0 2px 4px rgba(0,0,0,.1)`
+- lg: `0 4px 8px rgba(0,0,0,.1)`
+
+**Components:**
+- **Primary button:** blue background, white semibold text, radius 8, padding 8/12. Add-style labels start with "+ ".
+- **Secondary button:** outline blue (`#EFF6FF` background, 1px blue border, blue text).
+- **Danger button:** solid `#EF4444`.
+- **Cards:** white, 1px border, radius 8 (lists) or 12 (requests and modals), shadow sm.
+- **Status pill:** color + `20` alpha background, colored 14px icon and text, radius full.
+- **Modal:**
+  - Desktop: a centered card (max width 500–650, radius 12) over an `rgba(0,0,0,0.6)` backdrop, fading in over 200ms. The header has an 18px semibold title and a Cancel/Done button.
+  - Mobile: a full-height slide-up sheet.
+  - Close on Escape.
+- **Confirmation modal:** `rgba(0,0,0,0.8)` backdrop, max width 400, a 32px `alert-triangle` icon in the confirm color, a 20px bold title, a 16px grey message, an optional message textarea, and two flex-1 buttons (Cancel in grey, Confirm in its color).
+- **Toast:** a global provider. Bottom-right (24px from the edges; on mobile, above the tab bar), width 300–400, radius 12. It slides in from the right and auto-hides after 3s.
+  - success: `#F0FDF4` / `#10B981` / text `#065F46`
+  - error: `#FEF2F2` / `#EF4444` / `#991B1B`
+  - info: `#EFF6FF` / `#3B82F6` / `#1E40AF`
+- **Inputs:** 1px `#D1D5DB` border, radius 8, padding 12, 16px text, min height 44. The focus ring is primary.
+- **Copy tone:** short, plain, friendly. Navigation labels are one word where possible.
+
+**Time formats:**
+- Weekly and detail views: `9:00 AM`.
+- Daily view: `9 AM` / `9:30 AM`.
+- Grid view: `9 am to 5 pm`.
+- Compact: `9a`.
+- Week label: `Dec 1 - Dec 7, 2026`.
+- All in local time. Always build `YYYY-MM-DD` strings from local date parts; **never** use `toISOString().split('T')[0]` for local dates.
+
+---
+
+## 12. Known bugs in the original app: do NOT reproduce them
+
+- Unavailability checks used UTC. Use the user's local timezone (rule 3).
+- Recurring creation was off by one weekday. Parse dates in local time.
+- Grid drag-and-drop ignored the target row. It must reassign (section 6.3).
+- Swap and time-off notifications reached only one manager. Notify all managers.
+- "Swap Requested" ignored `employee_pending`. Check both active statuses.
+- Employees could pick other people's shifts to swap. Restrict the picker to their own shifts.
+- Group admin controls broke for managers. Identity is one `people.id` everywhere.
+- Print summary totals counted all shifts ever. Count only the selected week.
+- Several deletes had no confirmation. Every destructive action confirms, except the Undo-able single drag move.
+- Wrong toast copy. Use the copy given in this spec.
+- The auto-scheduler ignored existing shifts, and one overlap failed the whole batch. Treat existing shifts as busy and run the commit transactionally.
+- Errors were swallowed silently in role creation. Always toast errors.
+
+---
+
+## 13. Done means (verify every item before you finish)
+
+1. `npm install && npm run db:push && npm run db:seed && npm run dev` gives a working app at `http://localhost:5173` against Neon. The README documents exactly these steps.
+2. Switching "View as" between a manager and employees changes the app and the permissions. Manager-only API routes return 403 for employees.
+3. Each of these works in Daily, Grid and Weekly: create (single and recurring), edit, delete, drag-move (including reassigning in Grid), copy/paste, multi-select delete, clear week and undo.
+4. An overlap is blocked with a clear message. Time-off and unavailability conflicts show the override modal, and Schedule Anyway works.
+5. The full swap lifecycle works across the two views: request → coworker accepts → manager approves → the shift moves to the coworker → notifications appear for the right people.
+6. Time off can be requested, approved with a message and then shows as approved, and the employee is notified. Drag-time tinting shows the approved time off in Weekly.
+7. Preset template CRUD auto-saves. Auto Schedule preview and commit respect roles, unavailability, time off, the one-shift-per-day limit and the 40h cap, and list conflicts.
+8. Chat: direct and group chats, unread badges updating via polling, group admin actions, and the split pane on desktop.
+9. Print produces a correct one-week printable schedule. CSV export downloads.
+10. Mobile width (375px) is usable everywhere: bottom tabs, sheets and list fallbacks.
+11. `tsc --noEmit` passes, with no `any` in the shared types. Put shared types for API payloads in `/shared/types.ts`, used by both the client and the server.

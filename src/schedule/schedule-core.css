@@ -1,0 +1,499 @@
+/* Schedule page shell, toolbar, floating cards and schedule modals. Prefix: sc- */
+
+/* ---------- Top bar ---------- */
+.sc-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.sc-topbar-left {
+  justify-self: start;
+}
+.sc-topbar-center {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  justify-self: center;
+}
+.sc-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  justify-self: end;
+}
+.sc-week-label {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  min-width: 190px;
+  text-align: center;
+  white-space: nowrap;
+}
+.sc-today {
+  margin-left: var(--sp-2);
+}
+@media (max-width: 1100px) {
+  .sc-topbar {
+    grid-template-columns: auto 1fr;
+  }
+  .sc-topbar-center {
+    justify-self: end;
+  }
+  .sc-topbar-right {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+.sc-mobile .sc-topbar {
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
+}
+.sc-mobile .sc-topbar-center {
+  justify-self: stretch;
+  justify-content: space-between;
+}
+.sc-mobile .sc-week-label {
+  min-width: 0;
+  font-size: var(--fs-md);
+  flex: 1;
+}
+.sc-mobile .sc-topbar-right {
+  grid-column: auto;
+  justify-self: stretch;
+}
+.sc-mobile .sc-topbar-right > .btn-primary {
+  flex: 1;
+}
+
+/* ---------- Toolbar ---------- */
+.sc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-4);
+}
+
+/* ---------- Role select (toolbar filter + modals) ---------- */
+.sc-role-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: var(--fs-md);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.sc-role-select.open,
+.sc-role-select:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  outline: none;
+}
+.sc-role-select-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-role-select.compact {
+  width: auto;
+  min-width: 150px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.sc-role-menu {
+  max-height: 280px;
+  overflow-y: auto;
+}
+.sc-role-menu-check {
+  width: 14px;
+  display: inline-flex;
+  color: var(--primary);
+}
+
+/* ---------- Floating cards (Shift Copied / Scheduling Conflicts) ---------- */
+.sc-floating {
+  position: fixed;
+  right: 24px;
+  bottom: 88px; /* above the toast stack (bottom-right, 24px), so paste toasts don't cover the card */
+  z-index: 800;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  /* Let clicks/hover reach the day or cell underneath (click-to-paste) except on the card controls. */
+  pointer-events: none;
+}
+.sc-float-warning,
+.sc-float-card button {
+  pointer-events: auto;
+}
+.sc-float-card {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  box-shadow: var(--shadow-lg);
+  padding: 12px 14px;
+  animation: slideInRight 0.25s ease;
+}
+.sc-float-success {
+  background: #f0fdf4;
+  border-color: #10b981;
+  color: #065f46;
+}
+.sc-float-warning {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+.sc-float-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-float-head .icon-btn {
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  color: inherit;
+}
+.sc-float-title {
+  font-weight: 700;
+  font-size: var(--fs-sm);
+}
+.sc-float-text {
+  font-size: var(--fs-sm);
+  margin-top: 4px;
+}
+.sc-float-meta {
+  font-size: var(--fs-xs);
+  margin-top: 6px;
+  opacity: 0.8;
+}
+.sc-float-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: var(--fs-sm);
+  max-height: 220px;
+  overflow-y: auto;
+}
+.sc-float-list li + li {
+  margin-top: 2px;
+}
+@media (max-width: 767px) {
+  .sc-floating {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: calc(var(--tabbar-h) + 76px);
+  }
+}
+
+/* ---------- Conflict modal ---------- */
+.modal.sc-conflict-modal {
+  max-width: 540px;
+  padding: var(--sp-6);
+  gap: var(--sp-3);
+}
+.sc-conflict-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sc-conflict-title {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+.sc-conflict-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.sc-conflict-list {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--gray-50);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  color: var(--gray-800);
+}
+.sc-conflict-shift {
+  background: var(--primary-tint);
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+.sc-conflict-question {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+.sc-conflict-buttons {
+  display: flex;
+  gap: var(--sp-3);
+}
+.sc-conflict-buttons .btn {
+  flex: 1;
+  min-height: 44px;
+}
+
+/* ---------- Create / Edit modals ---------- */
+.sc-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+@media (max-width: 560px) {
+  .sc-two-col {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+.sc-selected-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-full);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 2px 8px;
+}
+.sc-link {
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.sc-search {
+  position: relative;
+  margin-bottom: 8px;
+}
+.sc-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+.sc-search .input {
+  padding-left: 36px;
+}
+.sc-people-list {
+  max-height: 250px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 4px;
+}
+.sc-people-empty {
+  padding: 16px 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  text-align: center;
+}
+.sc-duration {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--gray-700);
+}
+.sc-overnight {
+  color: var(--primary);
+  font-weight: 500;
+}
+.sc-conflict-panels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+.sc-panel {
+  border-radius: var(--r-md);
+  border: 1px solid;
+  padding: 10px 12px;
+  font-size: var(--fs-sm);
+}
+.sc-panel-red {
+  background: var(--error-light);
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.sc-panel-amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.sc-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.sc-panel-list {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+.sc-panel-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sc-panel-table th,
+.sc-panel-table td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid #fde68a;
+  vertical-align: top;
+}
+.sc-panel-table th {
+  font-weight: 600;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.sc-panel-table tr:last-child td {
+  border-bottom: none;
+}
+.sc-panel-footer {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.sc-mini-pill {
+  display: inline-flex;
+  border-radius: var(--r-full);
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.sc-mini-pill.approved {
+  background: #10b98120;
+  color: #047857;
+}
+.sc-mini-pill.pending {
+  background: #f59e0b20;
+  color: #b45309;
+}
+.sc-tasks {
+  background: var(--gray-50);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 12px;
+}
+.sc-task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+.sc-task-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gray-700);
+}
+.sc-task-list li.done {
+  color: var(--gray-500);
+  text-decoration: line-through;
+}
+
+/* ---------- Select Shift modal ---------- */
+.sc-select-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  cursor: pointer;
+  background: var(--surface);
+  color: #1a202c;
+  transition: box-shadow 0.15s;
+}
+.sc-select-row:hover {
+  box-shadow: var(--shadow-md);
+}
+.sc-select-desc {
+  color: var(--gray-600);
+  font-style: italic;
+}
+
+/* ---------- Auto Schedule modal ---------- */
+.sc-auto-week {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  padding: 2px 4px;
+}
+.sc-auto-week .semibold {
+  min-width: 170px;
+  text-align: center;
+}
+.sc-auto-badge {
+  display: inline-flex;
+  border-radius: var(--r-full);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-weight: 600;
+  font-size: var(--fs-xs);
+  padding: 3px 10px;
+}
+.sc-auto-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.sc-auto-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  margin-bottom: 4px;
+}
+.sc-auto-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-sm);
+  color: var(--gray-700);
+  line-height: 1.6;
+}
+.sc-auto-conflicts {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.sc-auto-conflicts .sc-auto-list {
+  color: #92400e;
+}

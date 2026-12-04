@@ -1,0 +1,695 @@
+/* Schedule views (Daily, Grid, Weekly, Day Detail). All classes are prefixed `sv-`. */
+
+/* ---------- Shift block (shared) ---------- */
+.sv-block {
+  position: relative;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  overflow: hidden;
+  text-align: left;
+  transition: box-shadow 0.15s ease, opacity 0.15s ease;
+}
+.sv-block:hover {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.sv-block:focus-visible,
+.sv-block.focused {
+  outline: 2px solid rgba(37, 99, 235, 0.45);
+  outline-offset: 1px;
+}
+.sv-block.merged {
+  color: #374151;
+}
+.sv-copy {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--gray-300);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--gray-600);
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 2;
+}
+.sv-block:hover .sv-copy,
+.sv-copy:focus-visible {
+  opacity: 1;
+}
+.sv-copy:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+@media (hover: none) {
+  .sv-copy {
+    opacity: 0.85;
+  }
+}
+.sv-check {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1.5px solid #ef4444;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  z-index: 2;
+}
+.sv-check.on {
+  background: #ef4444;
+}
+.sv-block .sv-check + * ,
+.sv-block .sv-copy + * {
+  padding-right: 16px;
+}
+
+.sv-empty-day {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  padding: 4px 0;
+}
+.sv-today-text {
+  color: var(--primary);
+}
+.tint-blue {
+  background: rgba(147, 197, 253, 0.7) !important;
+}
+.tint-red {
+  background: rgba(252, 165, 165, 0.6) !important;
+}
+.sv-plus {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
+  color: var(--gray-600);
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sv-plus:hover {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* ---------- Drag preview & context menu ---------- */
+.sv-drag-preview {
+  width: 200px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  cursor: grabbing;
+  pointer-events: none;
+}
+.sv-dp-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-dp-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-dp-badge.invalid {
+  background: var(--error);
+}
+.menu.sv-ctxmenu {
+  z-index: 1000;
+}
+
+/* ---------- A. Daily ---------- */
+.sv-daily {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sv-daily-weekhead {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 0 0 6px 2px;
+}
+.sv-daily-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.sv-daily.mobile .sv-daily-row {
+  grid-template-columns: 1fr;
+}
+.sv-daycard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  min-height: 120px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.sv-daycard:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+.sv-daycard.today {
+  border: 2px solid #2563eb;
+  padding: 9px;
+}
+.sv-daycard.over {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+}
+.sv-daycard.pasteable:hover {
+  background: #f0fdf4;
+  border-color: var(--success);
+}
+.sv-daycard-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+.sv-daycard.today .sv-daycard-head {
+  color: var(--primary);
+}
+.sv-daycard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sv-dblock-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-dblock-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+}
+.sv-dblock-time {
+  white-space: nowrap;
+}
+.sv-daily.mobile .sv-dblock {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+/* ---------- B. Grid ---------- */
+.sv-grid-wrap,
+.sv-grid-wrap.card {
+  padding: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.sv-grid {
+  display: grid;
+  min-width: min-content; /* fill the card; scroll horizontally only below the column minimums */
+}
+.sv-grid > * {
+  border-right: 1px solid var(--gray-200);
+  border-bottom: 1px solid var(--gray-200);
+  min-width: 0;
+}
+.sv-grid-h {
+  background: var(--gray-50);
+  padding: 8px 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+.sv-grid-h.today {
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.sv-grid-wd {
+  font-size: 12px;
+  text-transform: none;
+}
+.sv-grid-date {
+  font-size: 14px;
+  font-weight: 700;
+}
+.sv-grid-corner {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+}
+.sv-grid-total-h {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sv-grid-name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray-800);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+}
+.sv-grid-cell {
+  min-height: 64px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  position: relative;
+  background: var(--surface);
+}
+.sv-grid-cell:hover {
+  background: var(--gray-50);
+}
+.sv-grid-cell.today {
+  background: rgba(239, 246, 255, 0.6);
+}
+.sv-grid-cell.over {
+  background: rgba(147, 197, 253, 0.5);
+}
+.sv-grid-cell.pasteable:hover {
+  background: #f0fdf4;
+  box-shadow: inset 0 0 0 2px var(--success);
+}
+.sv-gblock-time {
+  font-weight: 600;
+  overflow-wrap: anywhere; /* wrap long times like "8:30 am to 11:30 am" instead of cutting them */
+}
+.sv-gblock-role {
+  margin-top: 3px;
+}
+.sv-add-role {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 11px;
+  color: var(--gray-400);
+  cursor: pointer;
+}
+.sv-add-role:hover {
+  color: var(--gray-600);
+  text-decoration: underline;
+}
+.sv-grid-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+.sv-grid-total {
+  background: var(--gray-50);
+}
+.sv-grid-foot {
+  background: var(--gray-50);
+  border-top: 1px solid var(--gray-300);
+}
+.sv-grid-name.sv-grid-foot {
+  background: var(--gray-50);
+}
+.sv-grid-num.today {
+  color: var(--primary);
+}
+.sv-grid-grand {
+  color: var(--gray-900);
+}
+.sv-grid-empty {
+  grid-column: 1 / -1;
+  padding: 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.sv-quick {
+  position: relative;
+}
+.input.sv-quick-input {
+  min-height: 32px;
+  padding: 4px 6px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+@media (max-width: 767px) {
+  .input.sv-quick-input {
+    font-size: 16px; /* avoids iOS zoom on focus */
+  }
+}
+.sv-quick-err {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 260px;
+  z-index: 20;
+  background: #fef2f2;
+  border: 1px solid #ef4444;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 8px 10px;
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  cursor: default;
+}
+
+/* ---------- C. Weekly ---------- */
+.sv-week,
+.sv-week.card {
+  padding: 0;
+  overflow: auto;
+  max-height: calc(100vh - 230px);
+  min-height: 420px;
+  position: relative;
+}
+.sv-week-head,
+.sv-week-body {
+  display: grid;
+  grid-template-columns: 60px repeat(7, minmax(110px, 1fr));
+  min-width: 830px;
+}
+.sv-week-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface);
+  border-bottom: 1px solid var(--gray-200);
+}
+.sv-week-gutter-head {
+  border-right: 1px solid var(--gray-200);
+}
+.sv-week-dayhead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray-700);
+  border-left: 1px solid var(--gray-200);
+  white-space: nowrap;
+}
+.sv-week-dayhead.today {
+  color: var(--primary);
+}
+.sv-week-body {
+  position: relative;
+}
+.sv-week-gutter {
+  position: relative;
+}
+.sv-week-hourlabel {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--gray-500);
+  white-space: nowrap;
+}
+.sv-week-col {
+  position: relative;
+  border-left: 1px solid var(--gray-200);
+}
+.sv-week-col.today {
+  background: rgba(37, 99, 235, 0.03);
+}
+.sv-hour {
+  border-top: 1px solid var(--gray-100);
+  cursor: pointer;
+}
+.sv-hour:hover {
+  background: var(--gray-50);
+}
+.sv-hour.pasteable:hover {
+  background: #f0fdf4;
+  box-shadow: inset 0 0 0 2px var(--success);
+}
+.sv-week-layer,
+.sv-dd-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sv-week-layer > *,
+.sv-dd-layer > * {
+  pointer-events: auto;
+}
+.sv-wblock {
+  font-size: 11px;
+  padding: 3px 5px;
+  line-height: 1.25;
+  z-index: 1;
+}
+.sv-wb-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-wb-time,
+.sv-wb-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-wb-more {
+  font-weight: 600;
+}
+.sv-wb-role {
+  margin-top: 2px;
+}
+.sv-more {
+  position: absolute;
+  right: 2px;
+  z-index: 3;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+}
+.sv-more:hover {
+  background: var(--primary-dark);
+}
+
+/* Weekly mobile: day cards */
+.sv-mweek {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.card.sv-mday {
+  padding: 12px;
+  border-radius: 12px;
+}
+.sv-mday.today {
+  border: 2px solid var(--primary);
+  padding: 11px;
+}
+.sv-mday-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.sv-mday-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sv-mblock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sv-mblock-main {
+  min-width: 0;
+}
+
+/* ---------- D. Day Detail ---------- */
+.sv-dd {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sv-dd-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sv-dd-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+.sv-dd-body {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.sv-dd-side {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sv-dd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sv-dd.mobile .sv-dd-body {
+  flex-direction: column;
+  align-items: stretch;
+}
+.sv-dd.mobile .sv-dd-side {
+  width: auto;
+}
+.sv-dd.mobile .sv-dd-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.sv-dd.mobile .sv-dd-chips .chip {
+  flex-shrink: 0;
+}
+.sv-dd-timeline,
+.sv-dd-timeline.card {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  max-height: calc(100vh - 200px);
+  min-height: 400px;
+}
+.sv-dd.mobile .sv-dd-timeline {
+  flex: none; /* in the stacked (column) layout flex:1 would ignore the height and grow to the content */
+  max-height: none;
+  min-height: 0;
+  height: 60vh;
+}
+.sv-dd-grid {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  padding: 10px 0;
+}
+.sv-dd-gutter {
+  position: relative;
+}
+.sv-dd-hourlabel {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--gray-500);
+  white-space: nowrap;
+}
+.sv-dd-area {
+  position: relative;
+  border-left: 1px solid var(--gray-200);
+}
+.sv-dd-hour {
+  border-top: 1px solid var(--gray-100);
+  cursor: pointer;
+}
+.sv-dd-hour:hover {
+  background: var(--gray-50);
+}
+.sv-dd-hour.pasteable:hover {
+  background: #f0fdf4;
+  box-shadow: inset 0 0 0 2px var(--success);
+}
+.sv-ddblock {
+  font-size: 12px;
+  padding: 4px 8px;
+  z-index: 1;
+}
+.sv-ddblock-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-ddblock-time {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-ddblock-role {
+  margin-top: 3px;
+}
+.sv-ddblock-desc {
+  margin-top: 3px;
+  color: var(--gray-600);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

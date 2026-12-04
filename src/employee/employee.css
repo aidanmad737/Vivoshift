@@ -1,0 +1,560 @@
+/* Employee app pages. All classes are prefixed with "emp-". */
+
+.emp-page {
+  max-width: 1100px;
+}
+.emp-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.emp-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.emp-section-label {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  margin: var(--sp-6) 0 var(--sp-3);
+}
+.emp-section-label:first-of-type {
+  margin-top: var(--sp-2);
+}
+
+/* ---------- Home ---------- */
+.emp-next-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  padding: var(--sp-5);
+}
+.emp-next-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-lg);
+  background: var(--primary-tint);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.emp-next-date {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.emp-next-time {
+  font-size: var(--fs-md);
+  color: var(--primary);
+  font-weight: 600;
+}
+.emp-next-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--sp-8) var(--sp-4);
+  text-align: center;
+}
+.emp-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  max-width: 640px;
+}
+.emp-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-height: 120px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: box-shadow 0.15s, border-color 0.15s, transform 0.1s;
+}
+.emp-tile:hover {
+  box-shadow: var(--shadow-md);
+  border-color: #bfdbfe;
+}
+.emp-tile:active {
+  transform: scale(0.98);
+}
+.emp-tile-label {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--gray-800);
+}
+.emp-tile-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+/* ---------- My Shifts ---------- */
+.emp-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+.emp-stat {
+  background: var(--primary-tint);
+  border-radius: var(--r-md);
+  padding: var(--sp-4);
+  text-align: center;
+}
+.emp-stat-value {
+  font-size: var(--fs-3xl);
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.1;
+}
+.emp-stat-label {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.emp-daylist {
+  padding: 0;
+  overflow: hidden;
+}
+.emp-divider {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--gray-50);
+  padding: 8px var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+/* My Shifts day list: show the divider copy exactly ('Week of Dec 6 - Dec 12'). */
+.emp-daylist .emp-divider {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--fs-sm);
+}
+.emp-divider-plain {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  padding: var(--sp-2) 0;
+  margin-top: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.emp-dayrow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  border: none;
+  background: var(--surface);
+  border-bottom: 1px solid var(--gray-100);
+  padding: 12px var(--sp-4);
+  min-height: 60px;
+  text-align: left;
+  cursor: pointer;
+}
+.emp-dayrow:hover {
+  background: var(--gray-50);
+}
+.emp-dayrow.today {
+  background: var(--primary-tint);
+}
+.emp-dayrow.today .emp-dayrow-dow {
+  color: var(--primary);
+}
+.emp-dayrow-left {
+  flex: 1;
+  min-width: 0;
+}
+.emp-dayrow-dow {
+  font-weight: 600;
+  font-size: var(--fs-md);
+}
+.emp-dayrow-date {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+.emp-dayrow-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+.emp-dayrow-main {
+  font-weight: 600;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Team week grid ---------- */
+.emp-weeknav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.emp-weeknav-label {
+  font-weight: 600;
+  min-width: 180px;
+  text-align: center;
+}
+.emp-grid-scroll {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  -webkit-overflow-scrolling: touch;
+}
+.emp-grid {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.emp-grid th,
+.emp-grid td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--gray-100);
+  padding: 6px;
+  vertical-align: top;
+  font-size: var(--fs-sm);
+}
+.emp-grid th {
+  background: var(--gray-50);
+  font-weight: 600;
+  text-align: center;
+  padding: 8px 6px;
+}
+.emp-grid th.today {
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.emp-grid td.today {
+  background: #f5f9ff;
+}
+.emp-grid-name-h {
+  width: 110px;
+  text-align: left !important;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+.emp-grid-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  z-index: 1;
+  vertical-align: middle !important;
+}
+.emp-grid tr.me .emp-grid-name {
+  color: var(--primary);
+}
+.emp-grid-dow {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.emp-grid-date {
+  font-size: var(--fs-sm);
+}
+.emp-grid-shift {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  border-radius: var(--r-sm);
+  padding: 4px 6px;
+  cursor: pointer;
+  text-align: left;
+  font-size: var(--fs-xs);
+}
+.emp-grid-shift:hover {
+  filter: brightness(0.97);
+}
+.emp-grid-shift .role-tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.emp-grid-time {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Day detail ---------- */
+.emp-detail-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-5);
+}
+.emp-detail-list {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+.emp-detail-card.mine {
+  box-shadow: 0 0 0 2px #bfdbfe, var(--shadow-sm);
+}
+.emp-detail-name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.emp-you-tag {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-tint);
+  border-radius: var(--r-full);
+  padding: 1px 8px;
+}
+.emp-kvs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--sp-3);
+}
+.emp-kvs .kv > .k {
+  min-width: 96px;
+}
+.emp-tasks {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+.emp-task {
+  padding: 6px 4px;
+}
+.emp-task.done span {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+.emp-task.readonly {
+  cursor: default;
+}
+.emp-task.readonly:hover {
+  background: transparent;
+}
+
+/* ---------- Swap ---------- */
+.emp-choose-btn {
+  margin-bottom: var(--sp-4);
+}
+.emp-swap-card,
+.emp-to-card {
+  display: flex;
+  flex-direction: column;
+}
+.emp-swap-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.emp-swap-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.emp-swap-actions .btn {
+  flex: 1;
+}
+.emp-shift-summary {
+  background: var(--gray-50);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.emp-shift-summary-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.emp-shift-summary-time {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--primary);
+}
+.emp-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.emp-search > svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.emp-search .input {
+  padding-left: 36px;
+}
+.emp-person-list {
+  margin-top: var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  max-height: 300px;
+  overflow-y: auto;
+}
+.emp-person-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--gray-100);
+  background: var(--surface);
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.emp-person-row:last-child {
+  border-bottom: none;
+}
+.emp-person-row:hover:not(:disabled) {
+  background: var(--gray-50);
+}
+.emp-person-row.selected {
+  background: var(--primary-tint);
+}
+.emp-person-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.emp-how {
+  background: var(--primary-tint);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--r-md);
+  padding: var(--sp-3) var(--sp-4);
+  color: #1e40af;
+  font-size: var(--fs-sm);
+}
+.emp-how-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.emp-pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 12px var(--sp-4);
+  cursor: pointer;
+}
+.emp-pick-row:hover {
+  border-color: var(--primary-light);
+  background: var(--primary-tint);
+}
+
+/* ---------- Time off / unavailability ---------- */
+.emp-dt-row {
+  display: flex;
+  gap: var(--sp-3);
+}
+.emp-dt-row > .input {
+  flex: 1;
+  min-width: 0;
+}
+.emp-duration {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-tint);
+  border-radius: var(--r-md);
+  padding: 8px 12px;
+  margin-bottom: var(--sp-4);
+}
+.emp-day-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 2px;
+}
+.emp-unav-list {
+  padding: 0;
+  overflow: hidden;
+}
+.emp-unav-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 12px var(--sp-4);
+  border-bottom: 1px solid var(--gray-100);
+}
+.emp-unav-row:last-child {
+  border-bottom: none;
+}
+
+/* ---------- Profile ---------- */
+.emp-profile {
+  display: grid;
+  gap: var(--sp-4);
+  max-width: 640px;
+}
+.emp-profile-name {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .emp-tiles {
+    max-width: none;
+  }
+  .emp-detail-list {
+    grid-template-columns: 1fr;
+  }
+  .emp-choose-btn {
+    width: 100%;
+  }
+  .emp-dt-row {
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+  .emp-weeknav-label {
+    min-width: 0;
+    flex: 1;
+  }
+  .emp-grid {
+    min-width: 720px;
+  }
+  .emp-grid-name-h {
+    width: 84px;
+  }
+  .emp-page .page-header .segmented {
+    width: 100%;
+  }
+  .emp-page .page-header .segmented button {
+    flex: 1;
+  }
+}
