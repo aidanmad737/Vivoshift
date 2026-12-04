@@ -6,13 +6,15 @@ import { dateKey, fmtShortDate, fmtTime, shortName, toHHMM, weekDays, type Dayjs
 import { ShiftBlock } from './ShiftBlock';
 import { ShiftMenuHost } from './ShiftContextMenu';
 import { ScheduleDnd, useDragState, useDropTarget } from './ScheduleDnd';
-import { clusterLayout, dayPieces, hasTimeOff, nameOf, todayKey, type DayPiece, type Placed } from './layout';
+import { clusterLayoutCapped, dayPieces, hasTimeOff, nameOf, piecePriority, todayKey, type DayPiece, type Placed } from './layout';
 import { clicksSuppressed } from './useLongPress';
 import './views.css';
 
 const HOUR = WEEKLY_HOUR_PX;
 const MAX_COLS = 3;
 const MIN_BLOCK_PX = 32;
+/** Width of the right-hand strip that holds the "+N more" badge in an overflowing cluster. */
+const MORE_STRIP_PX = 34;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 const hourLabel = (h: number) => (h === 0 ? '' : `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}`);
@@ -30,9 +32,14 @@ export function WeeklyView() {
 interface DayLayout {
   date: string;
   day: Dayjs;
+  pieces: DayPiece[];
   visible: Placed<DayPiece>[];
+  /** Clusters with more than MAX_COLS columns: their blocks leave a strip on the right for the badge. */
+  overflowClusters: Set<number>;
   more: { top: number; shifts: DayPiece['shifts'] }[];
 }
+
+type DragTint = 'red' | 'blue';
 
 function useWeekDays() {
   const ctx = useSchedule();
@@ -56,41 +63,34 @@ function WeeklyGrid() {
     () =>
       days.map((day) => {
         const pieces = dayPieces(ctx.shifts, day, ctx.peopleById, true);
-        const placed = clusterLayout(pieces, (MIN_BLOCK_PX / HOUR) * 60);
-        const visible: Placed<DayPiece>[] = [];
-        const hiddenByCluster = new Map<number, Placed<DayPiece>[]>();
-        for (const p of placed) {
-          if (p.col < MAX_COLS) visible.push({ ...p, cols: Math.min(p.cols, MAX_COLS) });
-          else {
-            const list = hiddenByCluster.get(p.cluster) ?? [];
-            list.push(p);
-            hiddenByCluster.set(p.cluster, list);
-          }
-        }
-        const more = [...hiddenByCluster.values()].map((list) => ({
-          top: (Math.min(...list.map((p) => p.item.startMin)) / 60) * HOUR,
-          shifts: list.flatMap((p) => p.item.shifts),
-        }));
-        return { date: dateKey(day), day, visible, more };
+        // Up to MAX_COLS blocks side by side; in a cluster that has more, long / merged blocks are kept
+        // visible first and the rest go into "+N more" (anchored at the cluster's top, in its own strip).
+        const { visible, overflow } = clusterLayoutCapped(pieces, (MIN_BLOCK_PX / HOUR) * 60, MAX_COLS, piecePriority);
+        const more = overflow.map((o) => ({ top: (o.top / 60) * HOUR, shifts: o.items.flatMap((p) => p.shifts) }));
+        return { date: dateKey(day), day, pieces, visible, overflowClusters: new Set(overflow.map((o) => o.cluster)), more };
       }),
     [days, ctx.shifts, ctx.peopleById],
   );
 
-  // Red tint: cells where a dragged person has approved time off.
-  const timeOffCells = useMemo(() => {
-    const set = new Set<string>();
-    if (!active) return set;
+  // Drag tints, computed once per drag start (pointer moves only change the hovered cell):
+  // red = a dragged person has approved time off in that hour; blue = any other (valid) hour cell
+  // that no other shift occupies.
+  const dragTints = useMemo(() => {
+    const map = new Map<string, DragTint>();
+    if (!active) return map;
     const ids = new Set(active.map((s) => s.personId));
-    for (const day of days) {
-      const k = dateKey(day);
+    const dragged = new Set(active.map((s) => s.id));
+    for (const { date, day, pieces } of layouts) {
+      const others = pieces.filter((p) => p.shifts.some((s) => !dragged.has(s.id)));
       for (const h of HOURS) {
         const from = day.hour(h).valueOf();
         const to = day.hour(h).add(1, 'hour').valueOf();
-        if (hasTimeOff(ctx.approvedTimeOff, ids, from, to)) set.add(`${k}|${h}`);
+        if (hasTimeOff(ctx.approvedTimeOff, ids, from, to)) map.set(`${date}|${h}`, 'red');
+        else if (!others.some((p) => p.startMin < (h + 1) * 60 && p.endMin > h * 60)) map.set(`${date}|${h}`, 'blue');
       }
     }
-    return set;
-  }, [active, days, ctx.approvedTimeOff]);
+    return map;
+  }, [active, layouts, ctx.approvedTimeOff]);
 
   return (
     <div className="sv-week card" ref={scrollRef}>
@@ -122,15 +122,23 @@ function WeeklyGrid() {
         {layouts.map((l) => (
           <div key={l.date} className={`sv-week-col ${l.date === today ? 'today' : ''}`}>
             {HOURS.map((h) => (
-              <HourCell key={h} date={l.date} hour={h} timeOff={timeOffCells.has(`${l.date}|${h}`)} dragging={!!active} />
+              <HourCell key={h} date={l.date} hour={h} dragTint={dragTints.get(`${l.date}|${h}`)} dragging={!!active} />
             ))}
             <div className="sv-week-layer">
               {l.visible.map((p) => (
-                <WeeklyBlock key={p.item.key} placed={p} date={l.date} />
+                <WeeklyBlock key={p.item.key} placed={p} date={l.date} reserveStrip={l.overflowClusters.has(p.cluster)} />
               ))}
               {l.more.map((m, i) => (
-                <button key={i} type="button" className="sv-more" style={{ top: m.top + 2 }} onClick={() => ctx.openSelectShift(m.shifts)}>
-                  +{m.shifts.length} more
+                <button
+                  key={i}
+                  type="button"
+                  className="sv-more"
+                  style={{ top: m.top + 2, width: MORE_STRIP_PX - 4 }}
+                  title={`${m.shifts.length} more`}
+                  onClick={() => ctx.openSelectShift(m.shifts)}
+                >
+                  <span>+{m.shifts.length}</span>
+                  <span>more</span>
                 </button>
               ))}
             </div>
@@ -141,15 +149,16 @@ function WeeklyGrid() {
   );
 }
 
-function HourCell({ date, hour, timeOff, dragging }: { date: string; hour: number; timeOff: boolean; dragging: boolean }) {
+function HourCell({ date, hour, dragTint, dragging }: { date: string; hour: number; dragTint: DragTint | undefined; dragging: boolean }) {
   const ctx = useSchedule();
   const target = { kind: 'hour' as const, date, hour };
   const { setNodeRef, isOver } = useDropTarget(`h:${date}:${hour}`, target);
-  const tint = dragging && timeOff ? 'tint-red' : isOver ? 'tint-blue' : '';
+  const over = dragging && isOver;
+  const tint = dragging && dragTint === 'red' ? 'tint-red' : (dragging && dragTint === 'blue') || over ? 'tint-blue' : '';
   return (
     <div
       ref={setNodeRef}
-      className={`sv-hour ${tint} ${ctx.clipboard ? 'pasteable' : ''}`}
+      className={`sv-hour ${tint} ${over ? 'drop-over' : ''} ${ctx.clipboard ? 'pasteable' : ''}`}
       style={{ height: HOUR }}
       onMouseEnter={() => ctx.setHoverTarget(target)}
       onMouseLeave={() => ctx.setHoverTarget(null)}
@@ -165,7 +174,7 @@ function HourCell({ date, hour, timeOff, dragging }: { date: string; hour: numbe
   );
 }
 
-function WeeklyBlock({ placed, date }: { placed: Placed<DayPiece>; date: string }) {
+function WeeklyBlock({ placed, date, reserveStrip }: { placed: Placed<DayPiece>; date: string; reserveStrip: boolean }) {
   const ctx = useSchedule();
   const { item, col, cols } = placed;
   const hours = (item.endMin - item.startMin) / 60;
@@ -179,8 +188,9 @@ function WeeklyBlock({ placed, date }: { placed: Placed<DayPiece>; date: string 
     position: 'absolute' as const,
     top,
     height,
-    left: `calc(${(col * 100) / cols}% + 2px)`,
-    width: `calc(${100 / cols}% - 4px)`,
+    // In a cluster with a "+N more" badge, blocks share the width left of the badge strip.
+    left: reserveStrip ? `calc((100% - ${MORE_STRIP_PX}px) * ${col / cols} + 2px)` : `calc(${(col * 100) / cols}% + 2px)`,
+    width: reserveStrip ? `calc((100% - ${MORE_STRIP_PX}px) / ${cols} - 4px)` : `calc(${100 / cols}% - 4px)`,
   };
 
   if (item.merged) {

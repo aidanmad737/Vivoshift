@@ -313,14 +313,102 @@ export async function previewSchedule(
 const endExpr = sql`(${shifts.startTime} + (round(${shifts.durationHours} * 60) * interval '1 minute'))`;
 const CHUNK = 200;
 
+interface PreparedAssignment {
+  personId: string;
+  role: typeof roles.$inferSelect;
+  presetShiftId: string;
+  start: Date;
+  end: Date;
+  dur: number;
+  description: string;
+}
+
+/** '{Day} {Mon D, YYYY} {HH:MM}-{HH:MM}' of an absolute range in `zone` (the 6.5 conflict prefix). */
+function slotLabel(start: Date, end: Date, zone: string): string {
+  const s = dayjs(start).tz(zone);
+  return `${DAY_NAMES[s.day()]} ${s.format('MMM D, YYYY')} ${s.format('HH:mm')}-${dayjs(end).tz(zone).format('HH:mm')}`;
+}
+
+/**
+ * Conflicts describing what a commit actually created (read inside the transaction, after the inserts), in the
+ * 6.5 wording: skipped assignments, preset role requirements the kept assignments leave short, then everyone with
+ * no shift and no approved time off that week. With an unchanged database this equals the preview's list.
+ */
+async function committedConflicts(
+  tx: DbOrTx,
+  week: WeekBounds,
+  zone: string,
+  kept: PreparedAssignment[],
+  skipped: PreparedAssignment[],
+  nameById: Map<string, string>,
+): Promise<string[]> {
+  const [presetShifts, roleRows, personRows, torRows, weekShiftRows] = await Promise.all([
+    loadPresetShifts(tx),
+    tx.select().from(roles),
+    tx.select({ id: people.id, name: people.name }).from(people),
+    tx
+      .select({ personId: timeOffRequests.personId })
+      .from(timeOffRequests)
+      .where(
+        and(eq(timeOffRequests.status, 'approved'), lt(timeOffRequests.startTime, week.end), gt(timeOffRequests.endTime, week.start)),
+      ),
+    tx
+      .select({ personId: shifts.personId })
+      .from(shifts)
+      .where(and(gte(shifts.startTime, week.start), lt(shifts.startTime, week.end))),
+  ]);
+  const roleById = new Map(roleRows.map((r) => [r.id, r]));
+
+  const timed: { at: number; text: string }[] = skipped.map((p) => ({
+    at: p.start.getTime(),
+    text: `${slotLabel(p.start, p.end, zone)}: ${nameById.get(p.personId) ?? 'This person'} already has a shift at this time`,
+  }));
+
+  // Each kept assignment fills at most one requirement of the preset instance with the same role and time range.
+  const unused = new Set(kept);
+  for (const preset of sortPresetShifts(presetShifts)) {
+    const startMin = clockToMinutes(preset.startTime);
+    const endMin = clockToMinutes(preset.endTime);
+    if (!(endMin > startMin)) continue;
+    const date = addDays(week.mondayDate, mondayOffset(preset.dayOfWeek));
+    const start = localInstant(date, preset.startTime, zone);
+    const end = endFrom(start, (endMin - startMin) / 60);
+    const prefix = `${DAY_NAMES[preset.dayOfWeek]} ${dayjs.utc(date).format('MMM D, YYYY')} ${preset.startTime}-${preset.endTime}`;
+    for (const req of preset.roles) {
+      const role = roleById.get(req.roleId);
+      if (!role || !(req.count > 0)) continue;
+      const fills = [...unused]
+        .filter((p) => p.role.id === role.id && p.start.getTime() === start.getTime() && p.end.getTime() === end.getTime())
+        .sort((a, b) => Number(b.presetShiftId === preset.id) - Number(a.presetShiftId === preset.id))
+        .slice(0, req.count);
+      for (const p of fills) unused.delete(p);
+      if (fills.length === 0) timed.push({ at: start.getTime(), text: `${prefix}: No available employees for ${role.name}` });
+      else if (fills.length < req.count)
+        timed.push({ at: start.getTime(), text: `${prefix}: Need ${req.count} ${role.name}, only found ${fills.length}` });
+    }
+  }
+  timed.sort((a, b) => a.at - b.at); // stable: a skipped assignment stays just before its slot's shortage
+
+  const working = new Set(weekShiftRows.map((r) => r.personId));
+  const away = new Set(torRows.map((r) => r.personId));
+  const idle = personRows
+    .filter((p) => !working.has(p.id) && !away.has(p.id))
+    .sort((a, b) => byName(a.name, b.name))
+    .map((p) => `${p.name} has no shifts scheduled this week`);
+
+  return [...timed.map((c) => c.text), ...idle];
+}
+
 /**
  * Commits a previewed schedule. MUST be called with an open transaction: any thrown error
  * (validation, overlap) rolls back the optional clear and every insert.
- * 1. conflicts are recomputed with the algorithm against the pre-commit state;
+ * 1. validation of every assignment (400 aborts before anything changes);
  * 2. optional clear of [weekStart, weekStart+7d);
- * 3. rule 1 re-check of every assignment against the person's shifts and the other assignments (409 overlap aborts);
- * 4. insert with role_id, tasks_done reset and description "{roleName} - {dayName}";
- * 5. "🗓 New Schedule Posted" to each scheduled person (unless opts.notify === false).
+ * 3. rule 1 re-check of every assignment against the person's shifts and the earlier kept assignments: an
+ *    overlapping one is skipped and reported as a conflict (409 overlap only when every assignment is skipped);
+ * 4. insert of the kept assignments with role_id, tasks_done reset and description "{roleName} - {dayName}";
+ * 5. "🗓 New Schedule Posted" to each scheduled person, counting inserted shifts (unless opts.notify === false);
+ * 6. conflicts for the committed result (see committedConflicts).
  */
 export async function commitScheduleTx(
   tx: DbOrTx,
@@ -330,7 +418,6 @@ export async function commitScheduleTx(
 ): Promise<SchedulerCommitResult> {
   const week = weekBounds(input.weekStart, zone);
   const clearFirst = input.clearFirst === true;
-  const { conflicts } = computeSchedule(await loadScheduleInput(tx, input.weekStart, zone, clearFirst));
 
   const list = input.assignments;
   const personIds = [...new Set(list.map((a) => a.personId))];
@@ -342,18 +429,19 @@ export async function commitScheduleTx(
   const nameById = new Map(personRows.map((p) => [p.id, p.name]));
   const roleById = new Map(roleRows.map((r) => [r.id, r]));
 
-  const prepared = list.map((a, i) => {
+  const prepared = list.map((a, i): PreparedAssignment => {
     const n = i + 1;
     if (!nameById.has(a.personId)) throw badRequest(`Assignment ${n}: that person no longer exists.`);
     const role = roleById.get(a.roleId);
     if (!role) throw badRequest(`Assignment ${n}: that role no longer exists.`);
     const start = new Date(a.startTime);
     if (Number.isNaN(start.getTime())) throw badRequest(`Assignment ${n}: invalid start time.`);
-    const dur = Number(a.durationHours);
+    // duration_hours is numeric(5,2): check overlaps with the value the database will store.
+    const dur = Math.round(Number(a.durationHours) * 100) / 100;
     if (!(dur > 0 && dur <= 24)) throw badRequest(`Assignment ${n}: duration must be more than 0 and at most 24 hours.`);
     const end = endFrom(start, dur);
     const dayName = DAY_NAMES[dayjs(start).tz(zone).day()];
-    return { personId: a.personId, role, start, end, dur, description: `${role.name} - ${dayName}` };
+    return { personId: a.personId, role, presetShiftId: a.presetShiftId, start, end, dur, description: `${role.name} - ${dayName}` };
   });
 
   let cleared = 0;
@@ -365,7 +453,11 @@ export async function commitScheduleTx(
     cleared = del.length;
   }
 
-  // Rule 1 re-check (inside the transaction, after the clear).
+  // Rule 1 re-check (inside the transaction, after the clear). The assignments come from an earlier preview, so
+  // the data may have changed since: skip (and report) any that would overlap instead of failing the whole batch,
+  // so the database exclusion constraint is never hit.
+  const kept: PreparedAssignment[] = [];
+  const skipped: PreparedAssignment[] = [];
   if (prepared.length) {
     const minStart = new Date(Math.min(...prepared.map((p) => p.start.getTime())));
     const maxEnd = new Date(Math.max(...prepared.map((p) => p.end.getTime())));
@@ -383,18 +475,24 @@ export async function commitScheduleTx(
     }
     for (const p of prepared) {
       const mine = busy.get(p.personId) ?? [];
-      if (mine.some((b) => overlaps(p.start, p.end, b.start, b.end))) throw overlapError(nameById.get(p.personId) ?? 'This person');
+      if (mine.some((b) => overlaps(p.start, p.end, b.start, b.end))) {
+        skipped.push(p);
+        continue;
+      }
       mine.push({ start: p.start, end: p.end });
       busy.set(p.personId, mine);
+      kept.push(p);
     }
+    // Nothing left to create (e.g. the same schedule committed twice): fail like a batch whose every item overlaps.
+    if (!kept.length) throw overlapError(nameById.get(skipped[0].personId) ?? 'This person');
   }
 
   const inserted: ShiftRow[] = [];
-  for (let i = 0; i < prepared.length; i += CHUNK) {
+  for (let i = 0; i < kept.length; i += CHUNK) {
     const rows = await tx
       .insert(shifts)
       .values(
-        prepared.slice(i, i + CHUNK).map((p) => ({
+        kept.slice(i, i + CHUNK).map((p) => ({
           personId: p.personId,
           startTime: p.start,
           durationHours: String(p.dur),
@@ -421,6 +519,7 @@ export async function commitScheduleTx(
   }
 
   const created = inserted.map(toShift).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const conflicts = await committedConflicts(tx, week, zone, kept, skipped, nameById);
   return { created, cleared, conflicts };
 }
 
