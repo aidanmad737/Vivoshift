@@ -2,7 +2,7 @@ import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, Search, X } from 'lucide-react';
 import type { CreateRoleInput, Person, Role, SetRolePeopleInput, UpdateRoleInput } from '../../../shared/types';
-import { api } from '../../api/client';
+import { api, errorMessage } from '../../api/client';
 import { qk } from '../../api/queries';
 import { ROLE_PRESET_COLORS, ROLE_QUICK_SWATCHES } from '../../lib/colors';
 import { Modal } from '../../components/ui/Modal';
@@ -53,9 +53,16 @@ export function RoleModal({ role, people, onClose }: { role: Role | null; people
   const [assigned, setAssigned] = useState<Set<string>>(() => new Set(role ? people.filter((p) => p.roleIds.includes(role.id)).map((p) => p.id) : []));
   const [assigning, setAssigning] = useState(false);
 
+  /** Errors show inline and as a toast; editing the related field clears the inline message. */
+  const fail = (message: string) => {
+    setError(message);
+    toast.error(message);
+  };
+
   const pickColor = (c: string) => {
     setColor(c.toUpperCase());
     setHexText(c.toUpperCase());
+    setError(null);
   };
 
   const addTask = () => {
@@ -101,9 +108,9 @@ export function RoleModal({ role, people, onClose }: { role: Role | null; people
 
   const save = async () => {
     const n = name.trim();
-    if (!n) return setError('Role name is required.');
-    if (n.length > 100) return setError('Role name must be 100 characters or fewer.');
-    if (!HEX_RE.test(color)) return setError('Please choose a valid color.');
+    if (!n) return fail('Role name is required.');
+    if (n.length > 100) return fail('Role name must be 100 characters or fewer.');
+    if (!HEX_RE.test(color)) return fail('Please choose a valid color.');
     // Include a task still sitting in the input.
     let finalTasks = tasks;
     const pendingTask = taskInput.trim();
@@ -127,7 +134,7 @@ export function RoleModal({ role, people, onClose }: { role: Role | null; people
       ]);
       onClose();
     } catch (e) {
-      toast.error(e);
+      fail(errorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -159,7 +166,10 @@ export function RoleModal({ role, people, onClose }: { role: Role | null; people
           className="input"
           value={name}
           maxLength={100}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError(null);
+          }}
           placeholder="Enter role name (e.g., Server, Cook)"
           autoFocus
         />
@@ -178,6 +188,7 @@ export function RoleModal({ role, people, onClose }: { role: Role | null; people
               let v = e.target.value.trim();
               if (v && !v.startsWith('#')) v = `#${v}`;
               setHexText(v);
+              setError(null);
               if (HEX_RE.test(v)) setColor(v.toUpperCase());
             }}
           />

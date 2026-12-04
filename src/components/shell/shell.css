@@ -80,12 +80,12 @@
 .btn.sh-ev-btn {
   width: 100%;
   min-height: 40px;
-  background: #fff;
+  background: #eff6ff;
   border: 1px solid #2563eb;
   color: #2563eb;
 }
 .btn.sh-ev-btn:hover {
-  background: #eff6ff;
+  background: #dbeafe;
 }
 .sh-help-card {
   background: #eff6ff;

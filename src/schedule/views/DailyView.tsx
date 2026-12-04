@@ -71,10 +71,16 @@ function DayCard({ day, date, shifts, isToday }: { day: Dayjs; date: string; shi
       className={`sv-daycard ${isToday ? 'today' : ''} ${isOver ? 'over' : ''} ${ctx.clipboard ? 'pasteable' : ''}`}
       onMouseEnter={() => ctx.setHoverTarget(target)}
       onMouseLeave={() => ctx.setHoverTarget(null)}
+      onClickCapture={(e) => {
+        // With a shift on the clipboard, a click anywhere on the card (shift blocks included) pastes
+        // onto this day. Capturing here keeps the block from opening Edit. The copy icon still copies.
+        if (!ctx.clipboard || ctx.selectMode || (e.target as Element).closest('.sv-copy')) return;
+        e.stopPropagation();
+        if (!clicksSuppressed()) void ctx.pasteAt(target);
+      }}
       onClick={() => {
         if (clicksSuppressed()) return;
-        if (ctx.clipboard && !ctx.selectMode) void ctx.pasteAt(target);
-        else ctx.openDayDetail(date);
+        ctx.openDayDetail(date);
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && e.target === e.currentTarget) ctx.openDayDetail(date);

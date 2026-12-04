@@ -187,12 +187,8 @@ export function ManagerTimeOffPage() {
       </div>
       {showPast && (past.length === 0 ? <div className="muted small">No past approved time off</div> : <div className="mg-swap-grid">{past.map(renderCard)}</div>)}
 
-      {denied.length > 0 && (
-        <>
-          <div className="mg-section-title">Denied Requests ({denied.length})</div>
-          <div className="mg-swap-grid">{denied.map(renderCard)}</div>
-        </>
-      )}
+      <div className="mg-section-title">Denied Requests ({denied.length})</div>
+      {denied.length === 0 ? <div className="muted small">No denied requests</div> : <div className="mg-swap-grid">{denied.map(renderCard)}</div>}
     </div>
   );
 }

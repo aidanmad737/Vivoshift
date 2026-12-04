@@ -492,6 +492,35 @@
   font-size: var(--fs-sm);
   padding: 2px 10px;
 }
+/* Header row: the employee count and buttons never wrap; a long role name truncates with an ellipsis.
+   The card is a size container so a long name can't widen the grid track past the viewport. */
+.mg-role-card {
+  container-type: inline-size;
+}
+.mg-role-card > .row .role-tag {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mg-role-card > .row > .muted,
+.mg-role-card > .row > .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* Narrow cards: the role tag gets its own line, then "N employees" with Edit / Delete on the right. */
+@container (max-width: 459px) {
+  .mg-role-card > .row {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    row-gap: var(--sp-2);
+  }
+  .mg-role-card > .row > .role-tag {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 .mg-task-chips {
   display: flex;
   flex-wrap: wrap;

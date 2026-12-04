@@ -288,6 +288,25 @@ function PresetEditor({
     return c;
   });
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+
+  /** Validation errors show inline and as a toast; changing a related field clears the inline message. */
+  const fail = (message: string) => {
+    setError(message);
+    toast.error(message);
+  };
+  const changeStart = (v: string) => {
+    setStart(v);
+    setError(null);
+  };
+  const changeEnd = (v: string) => {
+    setEnd(v);
+    setError(null);
+  };
+  const changeDays = (v: number[]) => {
+    setDays(v);
+    setError(null);
+  };
 
   const title = editing
     ? `Edit Preset Shift - ${DAY_NAMES[state.preset!.dayOfWeek]}`
@@ -301,18 +320,21 @@ function PresetEditor({
   const endMin = toMinutes(end);
   const duration = Math.round(((endMin - startMin) / 60) * 100) / 100;
 
-  const setCount = (roleId: number, n: number) => setCounts((c) => ({ ...c, [roleId]: Math.max(0, n) }));
+  const setCount = (roleId: number, n: number) => {
+    setCounts((c) => ({ ...c, [roleId]: Math.max(0, n) }));
+    setError(null);
+  };
 
   const submit = () => {
-    if (endMin <= startMin) return setError('End time must be after start time (overnight preset shifts are not supported).');
-    if (!editing && days.length === 0) return setError('Please select at least one day of the week.');
+    if (endMin <= startMin) return fail('End time must be after start time (overnight preset shifts are not supported).');
+    if (!editing && days.length === 0) return fail('Please select at least one day of the week.');
     const roleIdsKnown = new Set(roles.map((r) => r.id));
     // Keep the existing requirement order (the scheduler fills roles in order), then append new roles.
     const order: number[] = [];
     for (const r of state.preset?.roles ?? []) if (roleIdsKnown.has(r.roleId)) order.push(r.roleId);
     for (const r of roles) if (!order.includes(r.id)) order.push(r.id);
     const reqs: PresetRoleRequirement[] = order.map((roleId) => ({ roleId, count: counts[roleId] ?? 0 })).filter((r) => r.count > 0);
-    if (reqs.length === 0) return setError('Please set at least one role with a count greater than 0.');
+    if (reqs.length === 0) return fail('Please set at least one role with a count greater than 0.');
     setError(null);
     const base = { startTime: start, endTime: end, durationHours: duration, roles: reqs, ...(description.trim() ? { description: description.trim() } : {}) };
     if (editing) {
@@ -343,11 +365,11 @@ function PresetEditor({
       <div className="mg-two field">
         <div>
           <label className="label">Start Time</label>
-          <TimePicker value={start} onChange={setStart} ariaLabel="Start time" />
+          <TimePicker value={start} onChange={changeStart} ariaLabel="Start time" />
         </div>
         <div>
           <label className="label">End Time</label>
-          <TimePicker value={end} onChange={setEnd} ariaLabel="End time" />
+          <TimePicker value={end} onChange={changeEnd} ariaLabel="End time" />
         </div>
       </div>
       <div className="help" style={{ marginTop: -8, marginBottom: 16 }}>
@@ -357,7 +379,7 @@ function PresetEditor({
       {!editing && (
         <div className="field">
           <label className="label">Days of Week</label>
-          <DayChips value={days} onChange={setDays} />
+          <DayChips value={days} onChange={changeDays} />
         </div>
       )}
 
