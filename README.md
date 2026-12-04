@@ -37,6 +37,7 @@ Leave `DATABASE_URL` empty (or set it to `pglite:./.pglite`). The same commands 
 | `npm run build` | Typecheck, then build the web app into `dist/` |
 | `npm test` | Lab test suite (`tests/lab/`): database rules, API rules, MCP server, health check. In-memory Postgres; no setup |
 | `npm run test:smoke` | Older end-to-end smoke scripts (`server/dev/tests/`) |
+| `npm run mcp:http` / `mcp:stdio` | The MCP server; see [mcp/README.md](mcp/README.md) |
 
 The seed builds shifts for the current week and next week in your machine's timezone. Set `SEED_TZ` (for example `SEED_TZ=America/Denver`) to seed for a different zone.
 
@@ -50,6 +51,7 @@ server/              Hono API (stateless; app.ts can be mounted as one serverles
   lib/               Conflict checks, notifications, time helpers, the auto-scheduler
   seed.ts            npm run db:seed
   db/migrations/     0000 schema, 0001 database-enforced rules (exclusion constraint, triggers)
+mcp/                 MCP server (tools for Claude); see mcp/README.md
 tests/lab/           npm test
 src/                 React app (Vite)
   manager/           Manager app pages

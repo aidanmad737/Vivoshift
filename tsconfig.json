@@ -30,6 +30,7 @@
     "shared",
     "vite.config.ts",
     "drizzle.config.ts",
+    "mcp",
     "tests"
   ]
 }
