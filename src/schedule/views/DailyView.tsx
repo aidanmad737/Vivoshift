@@ -82,6 +82,15 @@ function DayCard({ day, date, shifts, isToday }: { day: Dayjs; date: string; shi
         if (clicksSuppressed()) return;
         ctx.openDayDetail(date);
       }}
+      onKeyDownCapture={(e) => {
+        // Keyboard twin of onClickCapture: Enter/Space on a shift block (or Enter on the card) pastes too.
+        if (!ctx.clipboard || ctx.selectMode || (e.target as Element).closest('.sv-copy')) return;
+        const onCard = e.target === e.currentTarget;
+        if (!(e.key === 'Enter' || (e.key === ' ' && !onCard))) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void ctx.pasteAt(target);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && e.target === e.currentTarget) ctx.openDayDetail(date);
       }}

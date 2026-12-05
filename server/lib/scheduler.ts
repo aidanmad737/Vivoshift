@@ -364,8 +364,11 @@ async function committedConflicts(
     text: `${slotLabel(p.start, p.end, zone)}: ${nameById.get(p.personId) ?? 'This person'} already has a shift at this time`,
   }));
 
-  // Each kept assignment fills at most one requirement of the preset instance with the same role and time range.
+  // Each kept assignment fills at most one requirement of the preset instance with the same role and time range:
+  // first the assignments the preview made for that preset entry, then ones that name no known entry. An
+  // assignment never fills a different entry, so a skipped one is reported against its own entry.
   const unused = new Set(kept);
+  const presetIds = new Set(presetShifts.map((p) => p.id));
   for (const preset of sortPresetShifts(presetShifts)) {
     const startMin = clockToMinutes(preset.startTime);
     const endMin = clockToMinutes(preset.endTime);
@@ -378,7 +381,13 @@ async function committedConflicts(
       const role = roleById.get(req.roleId);
       if (!role || !(req.count > 0)) continue;
       const fills = [...unused]
-        .filter((p) => p.role.id === role.id && p.start.getTime() === start.getTime() && p.end.getTime() === end.getTime())
+        .filter(
+          (p) =>
+            (p.presetShiftId === preset.id || !presetIds.has(p.presetShiftId)) &&
+            p.role.id === role.id &&
+            p.start.getTime() === start.getTime() &&
+            p.end.getTime() === end.getTime(),
+        )
         .sort((a, b) => Number(b.presetShiftId === preset.id) - Number(a.presetShiftId === preset.id))
         .slice(0, req.count);
       for (const p of fills) unused.delete(p);

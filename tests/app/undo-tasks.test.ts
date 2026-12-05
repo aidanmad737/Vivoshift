@@ -41,17 +41,32 @@ test('changing the role resets tasks; a silent PATCH back with old roleId + task
   assert.equal(await notificationCount(), before, 'silent undo must not notify');
 });
 
-test('silent tasksDone is fitted to the role task count', async () => {
+test('silent tasksDone is fitted to the new role task count', async () => {
   const s = await openerShiftWithDone(33, [false, false, false]);
   const long = await t.call<Shift>('PATCH', `/shifts/${s.id}`, {
     personId: boss.id,
-    body: { tasksDone: [true, true, true, true, true], silent: true },
+    body: { roleId: closer.id, tasksDone: [true, true, true, true, true], silent: true },
   });
   assert.equal(long.status, 200, JSON.stringify(long.body));
-  assert.deepEqual(long.body.tasksDone, [true, true, true]);
-  const short = await t.call<Shift>('PATCH', `/shifts/${s.id}`, { personId: boss.id, body: { tasksDone: [true], silent: true } });
+  assert.deepEqual(long.body.tasksDone, [true, true]);
+  const short = await t.call<Shift>('PATCH', `/shifts/${s.id}`, {
+    personId: boss.id,
+    body: { roleId: opener.id, tasksDone: [true], silent: true },
+  });
   assert.equal(short.status, 200, JSON.stringify(short.body));
   assert.deepEqual(short.body.tasksDone, [true, false, false]);
+});
+
+test('a silent PATCH without a role change ignores tasksDone (toggling is employee-only, rule 11)', async () => {
+  const s = await openerShiftWithDone(45, [false, false, false]);
+  for (const body of [
+    { tasksDone: [true, true, true], silent: true },
+    { roleId: opener.id, tasksDone: [true, true, true], silent: true },
+  ]) {
+    const res = await t.call<Shift>('PATCH', `/shifts/${s.id}`, { personId: boss.id, body });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(res.body.tasksDone, [false, false, false]);
+  }
 });
 
 test('a non-silent PATCH ignores tasksDone', async () => {

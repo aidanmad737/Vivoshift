@@ -296,8 +296,9 @@ export interface UpdateShiftInput {
   overrideConflicts?: boolean;
   silent?: boolean;
   /**
-   * Undo only: honored ONLY together with `silent: true` (ignored otherwise). Applied after the
-   * role-change reset (rule 5) and fitted to the final role's task count. Non-boolean entries -> 400.
+   * Undo only: honored ONLY together with `silent: true` AND a `roleId` that changes the shift's role
+   * (ignored otherwise; toggling tasks stays employee-only, rule 11). Applied after the role-change
+   * reset (rule 5) and fitted to the final role's task count. Non-boolean entries -> 400.
    */
   tasksDone?: boolean[];
 }

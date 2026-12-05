@@ -89,11 +89,7 @@ export function UnavailabilityModal({ person, onClose }: { person: Person; onClo
       onClose={onClose}
       title={`Unavailability - ${person.name}`}
       width={560}
-      footer={
-        <button className="btn btn-primary" onClick={onClose}>
-          Done
-        </button>
-      }
+      closeLabel="Done"
     >
       {!adding ? (
         <div style={{ marginBottom: 16 }}>

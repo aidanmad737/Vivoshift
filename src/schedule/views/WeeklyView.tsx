@@ -81,17 +81,19 @@ function WeeklyGrid() {
     if (!active) return map;
     const ids = new Set(active.map((s) => s.personId));
     const dragged = new Set(active.map((s) => s.id));
+    // Unfiltered: a shift hidden by the role filter still blocks the drop. Ends use the API's rounding to whole minutes.
+    const endOf = (start: number, hours: number) => start + Math.round(hours * 60) * 60_000;
     const busyByPerson = new Map<string, { start: number; end: number }[]>();
-    for (const s of ctx.shifts) {
+    for (const s of ctx.allShifts) {
       if (dragged.has(s.id) || !ids.has(s.personId)) continue;
       const start = new Date(s.startTime).getTime();
       const list = busyByPerson.get(s.personId) ?? [];
-      list.push({ start, end: start + s.durationHours * 3_600_000 });
+      list.push({ start, end: endOf(start, s.durationHours) });
       busyByPerson.set(s.personId, list);
     }
     const wouldOverlap = (at: number) =>
       active.some((s) => {
-        const end = at + s.durationHours * 3_600_000;
+        const end = endOf(at, s.durationHours);
         return (busyByPerson.get(s.personId) ?? []).some((b) => b.start < end && b.end > at);
       });
     for (const { date, day, pieces } of layouts) {
@@ -105,7 +107,7 @@ function WeeklyGrid() {
       }
     }
     return map;
-  }, [active, layouts, ctx.shifts, ctx.approvedTimeOff]);
+  }, [active, layouts, ctx.allShifts, ctx.approvedTimeOff]);
 
   return (
     <div className="sv-week card" ref={scrollRef}>
@@ -168,8 +170,9 @@ function HourCell({ date, hour, dragTint, dragging }: { date: string; hour: numb
   const ctx = useSchedule();
   const target = { kind: 'hour' as const, date, hour };
   const { setNodeRef, isOver } = useDropTarget(`h:${date}:${hour}`, target);
+  // Hovering always draws the drop-over outline, but only a valid cell is blue.
   const over = dragging && isOver;
-  const tint = dragging && dragTint === 'red' ? 'tint-red' : (dragging && dragTint === 'blue') || over ? 'tint-blue' : '';
+  const tint = dragging && dragTint === 'red' ? 'tint-red' : dragging && dragTint === 'blue' ? 'tint-blue' : '';
   return (
     <div
       ref={setNodeRef}
