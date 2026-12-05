@@ -166,6 +166,9 @@ async function seedInTx(tx: DbOrTx, zone: string, now: Date): Promise<SeedSummar
   const daysAgo = (d: number) => hoursAgo(d * 24);
   const at = (date: string, hhmm: string) => localInstant(date, hhmm, zone);
 
+  // The seed can run with a simulated clock (tests); tell the database triggers the same "now"
+  // (transaction-local; read by the past-shift check in migration 0001_db_enforcement).
+  await tx.execute(sql`select set_config('vivoshift.now', ${now.toISOString()}, true)`);
   await truncateAll(tx);
 
   // Organization
@@ -348,17 +351,25 @@ async function seedInTx(tx: DbOrTx, zone: string, now: Date): Promise<SeedSummar
   if (approved) {
     const approveMsg = 'Approved - thanks for covering!';
     const from = approved.shift.personId;
-    await tx.update(shifts).set({ personId: approved.to, updatedAt: daysAgo(1) }).where(eq(shifts.id, approved.shift.id));
+    // Goes through the real status machine: insert as 'pending' (coworker accepted), then approve.
+    // The swap_requests_state_machine trigger (migration 0001) reassigns the shift on approval.
+    const [req] = await tx
+      .insert(swapRequests)
+      .values({
+        shiftId: approved.shift.id,
+        fromPersonId: from,
+        toPersonId: approved.to,
+        status: 'pending',
+        createdAt: daysAgo(2),
+        updatedAt: daysAgo(2),
+      })
+      .returning();
+    await tx
+      .update(swapRequests)
+      .set({ status: 'approved', managerMessage: approveMsg, updatedAt: daysAgo(1) })
+      .where(eq(swapRequests.id, req.id));
+    await tx.update(shifts).set({ updatedAt: daysAgo(1) }).where(eq(shifts.id, approved.shift.id));
     approved.shift.personId = approved.to;
-    await tx.insert(swapRequests).values({
-      shiftId: approved.shift.id,
-      fromPersonId: from,
-      toPersonId: approved.to,
-      status: 'approved',
-      managerMessage: approveMsg,
-      createdAt: daysAgo(2),
-      updatedAt: daysAgo(1),
-    });
     swapCount++;
   }
   // 2) pending: coworker accepted, waiting on a manager
