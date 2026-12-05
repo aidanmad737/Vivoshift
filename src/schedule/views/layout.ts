@@ -144,6 +144,66 @@ export function clusterLayout<T extends { startMin: number; endMin: number }>(it
   return out;
 }
 
+export interface CappedLayout<T> {
+  /** Items that get a column (col < maxCols); `cols` is capped at maxCols. */
+  visible: Placed<T>[];
+  /** Per overflowing cluster: the items that did not fit, and the cluster's top (minutes). */
+  overflow: { cluster: number; top: number; items: T[] }[];
+}
+
+/**
+ * clusterLayout with at most `maxCols` side-by-side columns per cluster. Clusters that fit keep the
+ * plain layout. In a cluster that overflows, items are placed in `priority` order (first = most
+ * important) into the first column where they do not visually overlap; the rest overflow. This
+ * keeps e.g. long or merged blocks visible instead of whichever items happen to start first.
+ */
+export function clusterLayoutCapped<T extends { startMin: number; endMin: number }>(
+  items: T[],
+  minMinutes: number,
+  maxCols: number,
+  priority: (a: T, b: T) => number,
+): CappedLayout<T> {
+  const byCluster = new Map<number, Placed<T>[]>();
+  for (const p of clusterLayout(items, minMinutes)) {
+    const list = byCluster.get(p.cluster);
+    if (list) list.push(p);
+    else byCluster.set(p.cluster, [p]);
+  }
+  const visEnd = (t: T) => Math.max(t.endMin, t.startMin + minMinutes);
+  const visible: Placed<T>[] = [];
+  const overflow: CappedLayout<T>['overflow'] = [];
+  for (const [cluster, list] of byCluster) {
+    if (list[0].cols <= maxCols) {
+      visible.push(...list);
+      continue;
+    }
+    const columns: T[][] = Array.from({ length: maxCols }, () => []);
+    const placed: Placed<T>[] = [];
+    const hidden: T[] = [];
+    for (const { item } of [...list].sort((a, b) => priority(a.item, b.item))) {
+      const col = columns.findIndex((c) => c.every((o) => visEnd(o) <= item.startMin || o.startMin >= visEnd(item)));
+      if (col === -1) hidden.push(item);
+      else {
+        columns[col].push(item);
+        placed.push({ item, col, cols: 0, cluster });
+      }
+    }
+    const used = columns.filter((c) => c.length).length;
+    for (const p of placed) p.cols = used;
+    visible.push(...placed);
+    overflow.push({
+      cluster,
+      top: Math.min(...list.map((p) => p.item.startMin)),
+      items: hidden.sort((a, b) => a.startMin - b.startMin),
+    });
+  }
+  return { visible, overflow };
+}
+
+/** Overflow priority for Weekly: merged (more shifts) first, then longer, then earlier. */
+export const piecePriority = (a: DayPiece, b: DayPiece) =>
+  b.shifts.length - a.shifts.length || b.endMin - b.startMin - (a.endMin - a.startMin) || a.startMin - b.startMin || a.key.localeCompare(b.key);
+
 /** Sum of shift hours. */
 export const totalHours = (shifts: Shift[]) => shifts.reduce((n, s) => n + s.durationHours, 0);
 

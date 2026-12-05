@@ -37,7 +37,7 @@ Soft-conflict 409s add `conflicts: SoftConflict[]`. Overlap 409: `{error:'overla
 ## Shifts — `server/routes/shifts.ts` (`shiftsRoutes`)
 | GET | /shifts?from=ISO&to=ISO | – | `Shift[]` with start_time in [from,to), sorted by start |
 | POST | /shifts (M) | `CreateShiftsInput` | 201 `CreateShiftsResult`. If any item has a soft conflict and no override: 409 soft conflict for the whole batch, nothing created. If EVERY item fails: 409 overlap (any overlap) or 400 validation, body `{error,message,errors}` |
-| PATCH | /shifts/:id (M) | `UpdateShiftInput` | `Shift` (409 overlap / soft conflict) |
+| PATCH | /shifts/:id (M) | `UpdateShiftInput` | `Shift` (409 overlap / soft conflict). Changing `roleId` resets `tasksDone` to all false (rule 5). Undo: with `silent: true` and a `roleId` that changes the role, an optional `tasksDone` (boolean[]) is applied after that reset, padded/truncated to the final role's task count (non-boolean entries or a non-array → 400); otherwise `tasksDone` is ignored (toggling tasks stays employee-only, rule 11) |
 | DELETE | /shifts/:id?silent=1 (M) | – | `Shift` (the deleted row, for Undo) |
 | POST | /shifts/bulk-delete (M) | `BulkDeleteShiftsInput` | `BulkDeleteShiftsResult` |
 | POST | /shifts/clear-week (M) | `ClearWeekInput` | `ClearWeekResult` |

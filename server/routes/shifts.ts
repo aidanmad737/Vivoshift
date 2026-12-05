@@ -375,6 +375,23 @@ shiftsRoutes.patch('/:id', async (c) => {
       roleId = nextRole;
     }
   }
+  // Undo restore: an explicit checklist wins over the reset above, but only on a silent (Undo) request that
+  // changes the role in the same call. Anywhere else tasksDone is ignored: toggling tasks is the employee's
+  // job (rule 11), so a manager can't use this to tick tasks on an otherwise unchanged shift.
+  const silent = wantsSilent(input);
+  const roleChanged = roleId !== current.roleId;
+  if (silent && roleChanged && input.tasksDone !== undefined && input.tasksDone !== null) {
+    const done: unknown = input.tasksDone;
+    if (!Array.isArray(done) || !done.every((x) => typeof x === 'boolean')) {
+      throw badRequest('tasksDone must be a list of true/false values.');
+    }
+    let roleTasks: string[] = [];
+    if (roleId !== null) {
+      const [role] = await db.select({ tasks: roles.tasks }).from(roles).where(eq(roles.id, roleId)).limit(1);
+      roleTasks = role?.tasks ?? [];
+    }
+    tasksDone = fitTasks(done, roleTasks);
+  }
   const description = input.description !== undefined ? cleanDescription(input.description) : current.description;
   const end = endFrom(start, durationHours);
 
@@ -406,7 +423,7 @@ shiftsRoutes.patch('/:id', async (c) => {
       .where(eq(shifts.id, current.id))
       .returning();
     if (!row) throw notFound('Shift not found.');
-    if (!wantsSilent(input)) await notifyUpdated(tx, current, row, zone);
+    if (!silent) await notifyUpdated(tx, current, row, zone);
     return row;
   });
   const shift: Shift = toShift(updated);

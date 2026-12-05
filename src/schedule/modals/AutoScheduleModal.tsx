@@ -109,9 +109,6 @@ export function AutoScheduleModal({
     </>
   ) : (
     <>
-      <button className="btn btn-grey" onClick={onClose} disabled={busy}>
-        Cancel
-      </button>
       <button className="btn btn-primary" onClick={generate} disabled={busy}>
         <Cpu size={16} /> {busy ? 'Generating...' : 'Generate Preview'}
       </button>

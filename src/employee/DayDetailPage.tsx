@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarX, ChevronLeft, Shuffle } from 'lucide-react';
@@ -18,7 +18,12 @@ export function EmployeeDayDetail() {
   const { date } = useParams<{ date: string }>();
   const navigate = useNavigate();
   const todayKey = useTodayKey();
-  const key = isDateKey(date) ? date : todayKey;
+  const validDate = isDateKey(date);
+  const key = validDate ? date : todayKey;
+  // A bad or impossible date (e.g. 2026-02-30) is replaced by today's URL rather than shown under the wrong address.
+  useEffect(() => {
+    if (!validDate) navigate(`/shifts/day/${todayKey}`, { replace: true });
+  }, [validDate, todayKey, navigate]);
   const day = useMemo(() => parseDateKey(key), [key]);
   const range = useDayRange(key, 1);
   const shiftsQ = useShiftsRange(range.from, range.to);
