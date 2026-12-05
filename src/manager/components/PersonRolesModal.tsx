@@ -38,11 +38,7 @@ export function PersonRolesModal({ person, roles, onClose }: { person: Person; r
       onClose={onClose}
       title={`Manage Roles - ${person.name}`}
       width={520}
-      footer={
-        <button className="btn btn-primary" onClick={onClose}>
-          Done
-        </button>
-      }
+      closeLabel="Done"
     >
       {roles.length === 0 ? (
         <div className="empty">

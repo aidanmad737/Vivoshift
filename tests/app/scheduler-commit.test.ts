@@ -160,3 +160,54 @@ test('a genuine error still fails the whole commit: 400, nothing cleared, insert
   assert.equal(await countShifts(), shiftsBefore, 'nothing inserted and the clear was rolled back');
   assert.equal(await countNotifications(), notifBefore);
 });
+
+test('clearFirst + every assignment skipped after the delete -> 409 and the clear is rolled back', async () => {
+  const mon = new Date(futureMonday().getTime() + 35 * DAY);
+  // Sam's Sunday-night shift runs into Monday; it starts before the week, so clearFirst does not delete it.
+  await shift(t, sam.id, at(mon, -2), 4);
+  const unrelated = await shift(t, sue.id, at(mon, 2 * 24 + 9), 8); // Wednesday, inside the week: cleared, then restored
+  const shiftsBefore = await countShifts();
+  const notifBefore = await countNotifications();
+
+  const res = await commit(mon, [assignment(sam, at(mon, 0), 1)], true);
+  assert.equal(res.status, 409, JSON.stringify(res.body));
+  assert.equal(res.body.error, 'overlap');
+  assert.equal(await countShifts(), shiftsBefore, 'the delete was rolled back');
+  const still = await t.db.execute(sql`select 1 from shifts where id = ${unrelated.id}`);
+  assert.equal(still.rows.length, 1, 'the in-week shift survived');
+  assert.equal(await countNotifications(), notifBefore);
+});
+
+test('a skipped assignment is reported against its own preset entry, even when two entries share role and time', async () => {
+  const sal = await person(t, 'Sal Two');
+  await giveRole(t, sal.id, server.id);
+  const twin = await t.call<{ data: { shifts: PresetShift[] } }>('PUT', '/preset', {
+    personId: boss.id,
+    body: {
+      data: {
+        shifts: [
+          { id: 'a', dayOfWeek: 1, startTime: '09:00', endTime: '17:00', durationHours: 8, roles: [{ roleId: server.id, count: 2 }] },
+          { id: 'b', dayOfWeek: 1, startTime: '09:00', endTime: '17:00', durationHours: 8, roles: [{ roleId: server.id, count: 1 }] },
+        ],
+      },
+    },
+    tz: UTC,
+  });
+  assert.equal(twin.status, 200, JSON.stringify(twin.body));
+  // Entry A needs two Servers, entry B one (ids as saved by the server).
+  const a = twin.body.data.shifts.find((x) => x.roles[0].count === 2)!;
+  const b = twin.body.data.shifts.find((x) => x.roles[0].count === 1)!;
+  const mon = new Date(futureMonday().getTime() + 42 * DAY);
+  await shift(t, sam.id, at(mon, 12), 2); // Sam's assignment for entry A will be skipped
+
+  const res = await commit(mon, [
+    { ...assignment(sam, at(mon, 9), 8), presetShiftId: a.id },
+    { ...assignment(sue, at(mon, 9), 8), presetShiftId: a.id },
+    { ...assignment(sal, at(mon, 9), 8), presetShiftId: b.id },
+  ]);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.created.length, 2);
+  const day = `Monday ${dateLabel(mon)} 09:00-17:00`;
+  const slot = res.body.conflicts.filter((c) => c.startsWith(day));
+  assert.deepEqual(slot, [`${day}: Sam One already has a shift at this time`, `${day}: Need 2 Server, only found 1`]);
+});

@@ -35,6 +35,8 @@ export interface ScheduleCtx {
   weekStart: Dayjs;
   /** Loaded shifts (selected week, plus 4 weeks for Daily, plus one day before for overnight continuations), ALREADY filtered by the role filter. */
   shifts: Shift[];
+  /** The same loaded shifts WITHOUT the role filter (for rule-1 checks such as the Weekly drag tint). */
+  allShifts: Shift[];
   people: Person[]; // A–Z
   roles: Role[];
   rolesById: Map<number, Role>;
