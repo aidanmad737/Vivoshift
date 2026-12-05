@@ -1,0 +1,229 @@
+# Vivoshift lab - Step 1: tests run BEFORE database enforcement (expected failures)
+# Command: npm test   (node:test via tsx; each file gets an in-memory PGlite with every migration in server/db/migrations applied)
+# Date: 2026-12-04T18:45:43.657Z   Node: v26.14.0   Exit code: 1
+
+
+> vivoshift@1.0.0 test
+> tsx --test --test-reporter=spec "tests/lab/*.test.ts"
+
+✖ database refuses an overlapping shift for the same person (direct INSERT, no API) (5.248ms)
+✖ database refuses an overlapping UPDATE that moves a shift onto another (7.3812ms)
+✔ database allows back-to-back shifts for the same person (2.005ms)
+✔ database allows the same hours for different people (2.513ms)
+✔ API refuses an overlap with 409 and the spec message (70.0935ms)
+✔ API: shift stays with the requester until the coworker accepts AND the manager approves (320.1966ms)
+✔ API: coworker declines -> shift unchanged (15.0127ms)
+✔ API: manager denies -> shift unchanged (48.9516ms)
+✖ database refuses skipping the coworker step (employee_pending -> approved) (7.7337ms)
+✖ database refuses creating a swap that is already approved (9.0335ms)
+✖ database reassigns the shift itself when a pending swap is approved (trigger), and only then (14.6152ms)
+✖ database: a denied swap leaves the shift unchanged and cannot be re-approved (18.4578ms)
+✔ API refuses offering a shift that has ended (168.3297ms)
+✖ database refuses a swap request for a shift that has ended (direct INSERT) (3.5174ms)
+✔ database still accepts a swap request for a future shift (1.9139ms)
+✔ API: requester can cancel while employee_pending (71.5719ms)
+✔ API: requester can cancel while pending (28.4824ms)
+✔ API: only the requester can cancel (16.31ms)
+✔ API: requester cannot cancel once approved (18.6858ms)
+✖ database refuses deleting a swap that is approved (direct DELETE) (14.1959ms)
+✔ API: requester cannot cancel once denied (16.6046ms)
+✖ database refuses deleting a swap that is denied (direct DELETE) (6.5888ms)
+✔ database: deleting a shift still cascades to its swap history (13.4951ms)
+✔ API: shift during approved time off -> 409 time_off_conflict (73.8059ms)
+✔ API: manager override schedules it anyway (42.3284ms)
+✔ API: pending time off does not block (22.7529ms)
+✔ API: weekly unavailability -> 409 unavailability_conflict warning (in the browser timezone) (27.0433ms)
+✔ API: unavailability override schedules it anyway (15.1238ms)
+✖ database refuses a shift inside approved time off without an override (direct INSERT) (4.2415ms)
+✔ database accepts it when the transaction carries the manager override flag (4.9584ms)
+✔ database allows shifts next to (not inside) approved time off (4.8341ms)
+✔ preview lists unfillable slots and creates nothing (7.7247ms)
+✔ never assigns a role the person does not hold (1.1313ms)
+✔ commit succeeds (0.6728ms)
+✔ never gives one person two shifts in a day (0.2724ms)
+✔ never schedules during weekly unavailability or approved time off (0.6192ms)
+✔ never exceeds 40 hours in the week (existing shifts count) (0.2375ms)
+✔ employee gets 403 for POST /shifts (75.9425ms)
+✔ employee gets 403 for PATCH /shifts/:id (8.9032ms)
+✔ employee gets 403 for DELETE /shifts/:id (7.6785ms)
+✔ employee gets 403 for POST /shifts/bulk-delete (8.1953ms)
+✔ employee gets 403 for POST /shifts/clear-week (4.3019ms)
+✔ employee gets 403 for POST /swaps/:id/decide (3.9293ms)
+✔ employee gets 403 for POST /time-off/:id/decide (10.5945ms)
+✔ employee gets 403 for POST /people (4.9557ms)
+✔ employee gets 403 for PATCH /people/:id (9.2702ms)
+✔ employee gets 403 for PATCH /people/:id (4.2995ms)
+✔ employee gets 403 for POST /people/:id/promote (4.3642ms)
+✔ employee gets 403 for DELETE /people/:id (6.4608ms)
+✔ employee gets 403 for PUT /people/:id/roles (3.9958ms)
+✔ employee gets 403 for POST /roles (4.4941ms)
+✔ employee gets 403 for PATCH /roles/1 (4.6652ms)
+✔ employee gets 403 for DELETE /roles/1 (4.7884ms)
+✔ employee gets 403 for PUT /preset (4.3822ms)
+✔ employee gets 403 for POST /scheduler/preview (4.7017ms)
+✔ employee gets 403 for POST /scheduler/commit (7.4108ms)
+✔ employee gets 403 for POST /org/reset (4.0611ms)
+✔ employee gets 403 for GET /org/export (2.0011ms)
+✔ nothing changed after the refused attempts (4.8654ms)
+✔ a request with no identity gets 401 on manager routes (1.166ms)
+✔ the same calls succeed for a manager (control) (7.1141ms)
+﹣ business A cannot read business B shifts — N/A: single organization by design (see DECISIONS.md) (4.0877ms) # SKIP
+✔ an employee only sees their own time-off requests (73.526ms)
+✔ an employee only sees swaps they are part of (5.9878ms)
+✔ an employee cannot read a direct conversation they are not in (55.5995ms)
+✔ managers see everyone (control) (10.4589ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 55
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 16581.5002
+
+✖ failing tests:
+
+test at tests\lab\1-overlap.test.ts:13:1
+✖ database refuses an overlapping shift for the same person (direct INSERT, no API) (5.248ms)
+  AssertionError [ERR_ASSERTION]: expected the database to reject the overlapping INSERT, but it was accepted
+      at TestContext.<anonymous> (<repo>\tests\lab\1-overlap.test.ts:15:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\1-overlap.test.ts:18:1
+✖ database refuses an overlapping UPDATE that moves a shift onto another (7.3812ms)
+  AssertionError [ERR_ASSERTION]: expected the database to reject the overlapping UPDATE
+      at TestContext.<anonymous> (<repo>\tests\lab\1-overlap.test.ts:22:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\2-swap-lifecycle.test.ts:49:1
+✖ database refuses skipping the coworker step (employee_pending -> approved) (7.7337ms)
+  AssertionError [ERR_ASSERTION]: expected the database to refuse employee_pending -> approved
+      at TestContext.<anonymous> (<repo>\tests\lab\2-swap-lifecycle.test.ts:53:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\2-swap-lifecycle.test.ts:57:1
+✖ database refuses creating a swap that is already approved (9.0335ms)
+  AssertionError [ERR_ASSERTION]: expected the database to refuse INSERT with status approved
+      at TestContext.<anonymous> (<repo>\tests\lab\2-swap-lifecycle.test.ts:60:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\2-swap-lifecycle.test.ts:63:1
+✖ database reassigns the shift itself when a pending swap is approved (trigger), and only then (14.6152ms)
+  AssertionError [ERR_ASSERTION]: approval must move the shift
+  + actual - expected
+  
+  + 'afc3c574-e957-4308-867c-3fc07d735fd1'
+  - 'cd56c58e-d36a-4ff3-9c51-0bbc558595d1'
+  
+      at TestContext.<anonymous> (<repo>\tests\lab\2-swap-lifecycle.test.ts:69:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'afc3c574-e957-4308-867c-3fc07d735fd1',
+    expected: 'cd56c58e-d36a-4ff3-9c51-0bbc558595d1',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\lab\2-swap-lifecycle.test.ts:72:1
+✖ database: a denied swap leaves the shift unchanged and cannot be re-approved (18.4578ms)
+  AssertionError [ERR_ASSERTION]: expected the database to refuse denied -> approved
+      at TestContext.<anonymous> (<repo>\tests\lab\2-swap-lifecycle.test.ts:78:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\3-swap-past-shift.test.ts:18:1
+✖ database refuses a swap request for a shift that has ended (direct INSERT) (3.5174ms)
+  AssertionError [ERR_ASSERTION]: expected the database to reject a swap of an ended shift
+      at TestContext.<anonymous> (<repo>\tests\lab\3-swap-past-shift.test.ts:20:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\4-swap-cancel.test.ts:38:3
+✖ database refuses deleting a swap that is approved (direct DELETE) (14.1959ms)
+  AssertionError [ERR_ASSERTION]: expected the database to refuse deleting a approved swap
+      at TestContext.<anonymous> (<repo>\tests\lab\4-swap-cancel.test.ts:43:12)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\4-swap-cancel.test.ts:38:3
+✖ database refuses deleting a swap that is denied (direct DELETE) (6.5888ms)
+  AssertionError [ERR_ASSERTION]: expected the database to refuse deleting a denied swap
+      at TestContext.<anonymous> (<repo>\tests\lab\4-swap-cancel.test.ts:43:12)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\lab\5-time-off-unavailability.test.ts:48:1
+✖ database refuses a shift inside approved time off without an override (direct INSERT) (4.2415ms)
+  AssertionError [ERR_ASSERTION]: expected the database to reject a shift during approved time off
+      at TestContext.<anonymous> (<repo>\tests\lab\5-time-off-unavailability.test.ts:50:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

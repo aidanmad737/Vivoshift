@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx --env-file-if-exists=.env server/seed.ts",
+    "test": "tsx --test --test-reporter=spec \"tests/lab/*.test.ts\"",
     "test:smoke": "tsx server/dev/tests/core.test.ts && tsx server/dev/tests/requests.test.ts && tsx server/dev/tests/chat.test.ts && tsx server/dev/tests/scheduler.test.ts"
   },
   "dependencies": {
