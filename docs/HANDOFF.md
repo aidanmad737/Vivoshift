@@ -88,5 +88,5 @@ npm test && npm run test:smoke
 
 ## Next
 
-1. Push `fix/qa-followups`.
-2. Open a PR into `lab/step-4-ship`, or into `main` once the lab PRs are merged. Consider squashing the WIP commit when merging.
+1. ~~Push `fix/qa-followups`.~~ Done 2026-12-04.
+2. Open a PR into `lab/step-4-ship`, or into `main` once the lab PRs are merged: https://github.com/aidanmad737/Vivoshift/compare/lab/step-4-ship...fix/qa-followups?expand=1 . The Claude GitHub connector got 403 when creating it, so open it by hand. None of the lab PRs (steps 1–4) are open yet either. Consider squashing the WIP commit when merging.
