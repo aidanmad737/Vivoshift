@@ -32,7 +32,7 @@ Leave `DATABASE_URL` empty (or set it to `pglite:./.pglite`). The same commands 
 |---|---|
 | `npm run dev` | API + web app with hot reload |
 | `npm run db:push` | Creates or updates the tables, then applies the database rules in `server/db/migrations/0001_db_enforcement.sql` (no overlapping shifts, the swap status machine, the time-off guard). Safe to re-run. |
-| `npm run db:seed` | Wipes all data and loads the "Demo Bistro" demo (idempotent) |
+| `npm run db:seed` / `db:seed:demo` | Wipes all data and loads the made-up "Demo Bistro" demo (11 fake people), then prints a demo manager and employee to "log in" as |
 | `npm run typecheck` | `tsc --noEmit` over client, server and shared types |
 | `npm run build` | Typecheck, then build the web app into `dist/` |
 | `npm test` | Lab test suite (`tests/lab/`): database rules, API rules, MCP server, health check. In-memory Postgres; no setup |
@@ -40,6 +40,14 @@ Leave `DATABASE_URL` empty (or set it to `pglite:./.pglite`). The same commands 
 | `npm run mcp:http` / `mcp:stdio` | The MCP server; see [mcp/README.md](mcp/README.md) |
 
 The seed builds shifts for the current week and next week in your machine's timezone. Set `SEED_TZ` (for example `SEED_TZ=America/Denver`) to seed for a different zone.
+
+## Health check
+
+`GET /api/health` returns `{ status, commit, commitShort, environment, database: { reachable, latencyMs, error }, checkedAt }`: HTTP 200 when the database answers, 503 when it does not. `commit` comes from Vercel's `VERCEL_GIT_COMMIT_SHA` and is `null` locally.
+
+## CI
+
+`.github/workflows/ci.yml` runs typecheck, `npm test`, the smoke tests and a web build on every pull request and every push to `main`.
 
 ## Layout
 
@@ -51,6 +59,7 @@ server/              Hono API (stateless; app.ts can be mounted as one serverles
   lib/               Conflict checks, notifications, time helpers, the auto-scheduler
   seed.ts            npm run db:seed
   db/migrations/     0000 schema, 0001 database-enforced rules (exclusion constraint, triggers)
+api/index.ts         Vercel serverless entry for the API (not yet deployed)
 mcp/                 MCP server (tools for Claude); see mcp/README.md
 tests/lab/           npm test
 src/                 React app (Vite)
