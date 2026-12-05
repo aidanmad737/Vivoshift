@@ -115,9 +115,6 @@ export function TimeOffRequestModal({ open, onClose }: { open: boolean; onClose:
       width={520}
       footer={
         <>
-          <button className="btn btn-grey" onClick={onClose}>
-            Cancel
-          </button>
           <button className="btn btn-primary" onClick={onSubmit} disabled={!ok || submit.isPending}>
             {submit.isPending ? 'Submitting...' : 'Submit Request'}
           </button>

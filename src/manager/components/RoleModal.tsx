@@ -148,9 +148,6 @@ export function RoleModal({ role, people, onClose }: { role: Role | null; people
       width={600}
       footer={
         <>
-          <button className="btn btn-grey" onClick={onClose}>
-            Cancel
-          </button>
           <button className="btn btn-primary" onClick={save} disabled={saving}>
             {saving ? 'Saving...' : role ? 'Save Changes' : 'Create Role'}
           </button>

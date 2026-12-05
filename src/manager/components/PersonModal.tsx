@@ -131,9 +131,6 @@ export function PersonModal({ person, roles, onClose }: { person: Person | null;
       width={540}
       footer={
         <>
-          <button className="btn btn-grey" onClick={onClose}>
-            Cancel
-          </button>
           <button className="btn btn-primary" disabled={saving} onClick={mode === 'bulk' && !editing ? submitBulk : submitSingle}>
             {saving ? 'Saving...' : editing ? 'Save Changes' : mode === 'bulk' ? (bulkCount ? `Add ${bulkCount} ${bulkCount === 1 ? 'Person' : 'People'}` : 'Add People') : 'Add Person'}
           </button>

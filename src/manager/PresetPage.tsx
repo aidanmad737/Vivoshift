@@ -353,9 +353,6 @@ function PresetEditor({
       width={600}
       footer={
         <>
-          <button className="btn btn-grey" onClick={onClose}>
-            Cancel
-          </button>
           <button className="btn btn-primary" onClick={submit} disabled={roles.length === 0}>
             {editing ? 'Save Changes' : 'Create'}
           </button>

@@ -73,24 +73,39 @@ function WeeklyGrid() {
   );
 
   // Drag tints, computed once per drag start (pointer moves only change the hovered cell):
-  // red = a dragged person has approved time off in that hour; blue = any other (valid) hour cell
-  // that no other shift occupies.
+  // red = a dragged person has approved time off in that hour; blue = a valid drop: no other shift
+  // occupies the cell, and moving the dragged shift(s) to that hour (duration kept) would not overlap
+  // the same person's other shifts (rule 1; the API would refuse it). Other cells get no tint.
   const dragTints = useMemo(() => {
     const map = new Map<string, DragTint>();
     if (!active) return map;
     const ids = new Set(active.map((s) => s.personId));
     const dragged = new Set(active.map((s) => s.id));
+    const busyByPerson = new Map<string, { start: number; end: number }[]>();
+    for (const s of ctx.shifts) {
+      if (dragged.has(s.id) || !ids.has(s.personId)) continue;
+      const start = new Date(s.startTime).getTime();
+      const list = busyByPerson.get(s.personId) ?? [];
+      list.push({ start, end: start + s.durationHours * 3_600_000 });
+      busyByPerson.set(s.personId, list);
+    }
+    const wouldOverlap = (at: number) =>
+      active.some((s) => {
+        const end = at + s.durationHours * 3_600_000;
+        return (busyByPerson.get(s.personId) ?? []).some((b) => b.start < end && b.end > at);
+      });
     for (const { date, day, pieces } of layouts) {
       const others = pieces.filter((p) => p.shifts.some((s) => !dragged.has(s.id)));
       for (const h of HOURS) {
         const from = day.hour(h).valueOf();
         const to = day.hour(h).add(1, 'hour').valueOf();
         if (hasTimeOff(ctx.approvedTimeOff, ids, from, to)) map.set(`${date}|${h}`, 'red');
-        else if (!others.some((p) => p.startMin < (h + 1) * 60 && p.endMin > h * 60)) map.set(`${date}|${h}`, 'blue');
+        else if (!others.some((p) => p.startMin < (h + 1) * 60 && p.endMin > h * 60) && !wouldOverlap(from))
+          map.set(`${date}|${h}`, 'blue');
       }
     }
     return map;
-  }, [active, layouts, ctx.approvedTimeOff]);
+  }, [active, layouts, ctx.shifts, ctx.approvedTimeOff]);
 
   return (
     <div className="sv-week card" ref={scrollRef}>
