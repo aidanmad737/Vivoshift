@@ -364,11 +364,13 @@ async function committedConflicts(
     text: `${slotLabel(p.start, p.end, zone)}: ${nameById.get(p.personId) ?? 'This person'} already has a shift at this time`,
   }));
 
-  // Each kept assignment fills at most one requirement of the preset instance with the same role and time range:
-  // first the assignments the preview made for that preset entry, then ones that name no known entry. An
-  // assignment never fills a different entry, so a skipped one is reported against its own entry.
-  const unused = new Set(kept);
-  const presetIds = new Set(presetShifts.map((p) => p.id));
+  // Each kept assignment fills at most one requirement of a preset instance with the same role and time range.
+  // Pass 1: every requirement takes the assignments the preview made for its own preset entry. Pass 2: whatever is
+  // left (an assignment naming no entry, or an entry that was deleted or re-timed since the preview) fills any
+  // matching requirement still short. So a skipped assignment is reported against its own entry, and a kept
+  // shift still counts wherever it really fits.
+  interface Requirement { presetId: string; role: typeof roles.$inferSelect; count: number; start: Date; end: Date; prefix: string; fills: number }
+  const requirements: Requirement[] = [];
   for (const preset of sortPresetShifts(presetShifts)) {
     const startMin = clockToMinutes(preset.startTime);
     const endMin = clockToMinutes(preset.endTime);
@@ -379,22 +381,26 @@ async function committedConflicts(
     const prefix = `${DAY_NAMES[preset.dayOfWeek]} ${dayjs.utc(date).format('MMM D, YYYY')} ${preset.startTime}-${preset.endTime}`;
     for (const req of preset.roles) {
       const role = roleById.get(req.roleId);
-      if (!role || !(req.count > 0)) continue;
-      const fills = [...unused]
-        .filter(
-          (p) =>
-            (p.presetShiftId === preset.id || !presetIds.has(p.presetShiftId)) &&
-            p.role.id === role.id &&
-            p.start.getTime() === start.getTime() &&
-            p.end.getTime() === end.getTime(),
-        )
-        .sort((a, b) => Number(b.presetShiftId === preset.id) - Number(a.presetShiftId === preset.id))
-        .slice(0, req.count);
-      for (const p of fills) unused.delete(p);
-      if (fills.length === 0) timed.push({ at: start.getTime(), text: `${prefix}: No available employees for ${role.name}` });
-      else if (fills.length < req.count)
-        timed.push({ at: start.getTime(), text: `${prefix}: Need ${req.count} ${role.name}, only found ${fills.length}` });
+      if (role && req.count > 0) requirements.push({ presetId: preset.id, role, count: req.count, start, end, prefix, fills: 0 });
     }
+  }
+  const unused = new Set(kept);
+  const fits = (p: PreparedAssignment, r: Requirement) =>
+    p.role.id === r.role.id && p.start.getTime() === r.start.getTime() && p.end.getTime() === r.end.getTime();
+  for (const ownOnly of [true, false]) {
+    for (const r of requirements) {
+      for (const p of [...unused]) {
+        if (r.fills >= r.count) break;
+        if ((!ownOnly || p.presetShiftId === r.presetId) && fits(p, r)) {
+          unused.delete(p);
+          r.fills++;
+        }
+      }
+    }
+  }
+  for (const r of requirements) {
+    if (r.fills === 0) timed.push({ at: r.start.getTime(), text: `${r.prefix}: No available employees for ${r.role.name}` });
+    else if (r.fills < r.count) timed.push({ at: r.start.getTime(), text: `${r.prefix}: Need ${r.count} ${r.role.name}, only found ${r.fills}` });
   }
   timed.sort((a, b) => a.at - b.at); // stable: a skipped assignment stays just before its slot's shortage
 

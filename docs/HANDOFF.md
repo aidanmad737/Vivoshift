@@ -1,23 +1,16 @@
-# Handoff: QA follow-up fixes (work in progress)
+# Handoff: QA follow-up fixes
 
-Written 2026-12-04, about 12:30, when work stopped on the work PC so it could continue at home. This file describes branch `fix/qa-followups`. The lab work (Steps 1–4) is finished and lives on its own branches; see `docs/lab/REPORT.md`.
+Updated 2026-12-04, evening (home PC). This file describes branch `fix/qa-followups`. The lab work (Steps 1–4) is finished and lives on its own branches; see `docs/lab/REPORT.md`.
+
+**Status: finished, reviewed and browser-checked. Ready for a PR.** The "To finish" list from the work-PC handoff is done, except opening the PR (see "Next" below).
 
 ## Where everything is
 
 | Branch | State |
 |---|---|
 | `main` | The app baseline from before the lab. |
-| `lab/step-1-tests` → `lab/step-2-db-enforcement` → `lab/step-3-mcp` → `lab/step-4-ship` | **Done and verified.** Stacked: each branch starts from the one before. One PR per step. |
-| `fix/qa-followups`, based on `lab/step-4-ship` | **Work in progress (this file).** One WIP commit with the stopped agents' edits. |
-
-The WIP commit compiles and passes everything that exists, as of 12:30:
-
-- `npx tsc --noEmit`: passes.
-- `npm test`: 89 tests, 88 pass, 0 fail, 1 skipped (the N/A "business A/B" test).
-- Smoke tests: 95 / 120 / 74 / 1765 checks, all pass.
-- `vite build`: passes.
-
-But **no zone has been through review yet**, and two zones never finished their browser checks. Don't merge this branch until the "To finish" list below is done.
+| `lab/step-1-tests` → `lab/step-2-db-enforcement` → `lab/step-3-mcp` → `lab/step-4-ship` | Done and verified. Stacked: each branch starts from the one before. One PR per step. |
+| `fix/qa-followups`, based on `lab/step-4-ship` | Done (this file). The WIP commit from the work PC, plus three commits on top. |
 
 ## Set up on another PC
 
@@ -33,107 +26,55 @@ npm run dev                 # http://localhost:5173 (API on :8787)
 npm test && npm run test:smoke
 ```
 
-The local database (`./.pglite`) is not in git, so the home PC starts with fresh seed data.
+`./.pglite` is not in git, so each PC starts with fresh seed data. If the repo is on a drive that doesn't record file ownership, git refuses to run there; use `git -c safe.directory=<repo path> ...`.
 
-## What the work was
+## What was done on the home PC
 
-These are the leftovers from the QA pass (run `wf_12440210-829`, all 6 testers finished) and from the spec audit. They were split across 5 agents, each owning different files, with an adversarial reviewer planned after each. The reviewer stage never ran to completion. The script is saved as [docs/handoff/qa-followups-workflow.js](handoff/qa-followups-workflow.js). It has the exact task text for every zone; change the `REPO` and `SCRATCH` paths at its top before reusing it.
+1. **Double Cancel buttons (decision: follow the spec, line ~794).** The header Cancel/Done is now the only close control.
+   - Removed the footer Cancel from Role, Person, Preset, Time Off, both employee Unavailability modals, Auto Schedule (first step; "Back" on the preview step stays), Create Shift, Edit Shift and New Message.
+   - Removed it from the Group Settings sub-screens too; there it duplicated the back arrow.
+   - Group Settings, Manage Roles and the manager Unavailability modal save as you go, so they use `closeLabel="Done"` and have no footer.
+   - Kept on purpose: the inline "Cancel" of the add-period form inside the manager Unavailability modal (it only folds the form), and the spec's own Cancel buttons in the Conflict modal, the confirmation dialog and the Request Swap header.
+2. **Undo restores task ticks** (zone 2). `EditShiftModal` now records `prev.tasksDone` on a role change.
+3. **Review.** An adversarial Codex review of the whole branch raised 9 findings. Record: `.agents/reviews/20261204-170313-review-6d46.json` (local only, not in git). Fixed:
+   - **Task ticks stay employee-only (rule 11).** A silent PATCH honors `tasksDone` only when the same call changes the role, which is exactly the Undo case. Otherwise it is ignored, so a manager can't tick tasks.
+   - **Weekly drag tint matches what the API accepts.** A cell is blue only if moving the dragged shift(s) there, duration kept, would not overlap the same person's other shifts. The check uses all shifts, including ones hidden by the role filter, and rounds ends to whole minutes like the API. Hovering an invalid cell only outlines it.
+   - **Scheduler commit conflicts:** requirements are matched in two passes. First, each preset entry takes the assignments the preview made for it. Then leftovers fill any matching entry that is still short. A skip is now reported against the right entry when two entries share role and time, and a shift whose entry was deleted or re-timed since the preview still counts where it really fits.
+   - **Manage Roles and manager Unavailability** had a header Cancel and a footer Done. They now have the header Done only.
+   - **Daily:** Enter or Space on a shift block pastes while a shift is on the clipboard, the same as a click.
+   - **New tests:** a clear-first commit whose only assignment overlaps after the delete (409, and the clear is rolled back); twin preset entries; an entry re-timed after the preview.
+   - **Second round.** A multi-agent review of the fixes above ran three finders with different lenses (server, client, modals) and two skeptics per finding. It raised 5 findings. Both skeptics refuted 4 of them:
+     - POST `/shifts` accepting `tasksDone` (older code, same class as the rule 11 residual below);
+     - the Group Settings sub-screens' "Cancel" closing the whole dialog (the back arrow goes back);
+     - Enter on the copy icon;
+     - Undo re-ticking from a stale cache.
 
-## Status of each agent when stopped
+     The skeptics split on 1, the re-timed preset entry. It is fixed by the two-pass matching above.
+4. **Browser checks: 40 of 40 pass** (Chromium, 1280px and 375px, `America/Denver`). The script is [docs/handoff/browser-checks.mjs](handoff/browser-checks.mjs). It resets the demo data, then checks:
+   - **Zone 1:** Auto Schedule after a shift is added behind the preview's back. The commit kept 60 of 61, and the "Scheduling Conflicts" card names the skipped person.
+   - **Zone 2:** tick tasks as the employee, change the role in Edit, then Ctrl+Z. The role and ticks come back.
+   - **Zone 3:**
+     - Weekly drag tints, including a cell that would overlap and a hovered invalid cell.
+     - Escape cancels a drag.
+     - Daily paste by click and by Enter on a block. Escape clears the clipboard.
+     - A crowded Weekly day: the "+N more" badge covers no block, and long and merged blocks stay visible.
+     - Mobile schedule has no horizontal scroll.
+   - **Zones 4 and 5:**
+     - Swaps and Time Off always show their sections.
+     - Role modal errors also toast.
+     - Long role names on the Roles cards.
+     - Sidebar Employee View button colour.
+     - One close button per modal, on desktop and mobile.
+5. **Checks:** `npx tsc --noEmit` passes. `npm test`: see `docs/lab/REPORT.md` (section "After the lab"). Smoke tests: 95 / 120 / 74 / 1765 checks, all pass. `npx vite build` passes.
 
-### 1. scheduler-commit: fix written, tests pass, browser check not done, not reviewed
+## Deferred (reviewed, judged not worth it now)
 
-- **Task:** spec line ~827 says "one overlap failed the whole batch". `POST /scheduler/commit` should skip an assignment that overlaps an existing shift, or an earlier kept assignment for the same person, insert the rest in the same transaction, and report each skipped one as a conflict.
-- **Files changed:** `server/lib/scheduler.ts` (+123 lines; commit section rewritten). New `tests/app/scheduler-commit.test.ts`.
-- **Conflict text:** `{slot}: {Name} already has a shift at this time`.
-- **Tests (all pass):**
-  - an assignment overlapping a shift created after the preview is skipped; the rest are inserted
-  - two submitted assignments for one person that overlap: the first is kept, the second skipped
-  - every assignment overlapping → 409 overlap, nothing inserted or notified
-  - `clearFirst` clears the week before the re-check
-  - a genuine error still fails the whole commit: 400, nothing cleared, inserted or notified
-- **Where it stopped:** it had just started its own copy of the app (API :8811, Vite :5191, Edge :9311) for a browser check of the Auto Schedule modal. It never reported.
-- **To finish:**
-  - Read the `git diff` of `server/lib/scheduler.ts` carefully.
-  - Confirm the "🗓 New Schedule Posted" notification counts only inserted shifts.
-  - Confirm `server/routes/scheduler.ts` didn't need changes.
-  - Check in the browser that the Auto Schedule modal shows the skipped-assignment conflicts after commit.
-
-### 2. undo-tasks: fix done and reported; review was in progress; one edit outside its files still needed
-
-- **Task:** undoing an Edit that changed a shift's role lost the task checkmarks, because a role change resets `tasksDone` (rule 5).
-- **Files changed:**
-  - `shared/types.ts`: `UpdateShiftInput.tasksDone?: boolean[]`, honored only with `silent: true`.
-  - `server/routes/shifts.ts`: on a silent PATCH, `tasksDone` is validated (400 if not booleans), then applied after the role reset with `fitTasks`.
-  - `src/schedule/undo.ts`: sends the previous `tasksDone` back when undoing a role change.
-  - `API.md`.
-  - New `tests/app/undo-tasks.test.ts`, 4 tests, all pass.
-- **Audit #9:** checked. Every undo API call already sends `silent`, so nothing needed changing.
-- **Still needed (this is why it doesn't work in the browser yet):** in `src/schedule/modals/EditShiftModal.tsx`, inside `update()`, in the `if (roleId !== shift.roleId)` branch (around line 69), add `prev.tasksDone = shift.tasksDone;` next to `prev.roleId = shift.roleId;`.
-- **Where the reviewer stopped:** it had re-run the tests (pass) and was creating a scratch DB for a browser check. No findings yet.
-- **To finish:** make the `EditShiftModal.tsx` edit above. Then in the browser: tick a task on a shift, change its role in Edit, press Ctrl+Z, and confirm the old role comes back with its ticks.
-
-### 3. schedule-views: most edits made, browser check was mid-way, never reported, not reviewed
-
-- **Tasks:**
-  1. While dragging in Weekly, tint **every** valid empty cell blue, not just the hovered one (spec ~329).
-  2. In Daily, with a shift on the clipboard, clicking a shift block pastes instead of opening Edit (spec ~280).
-  3. Weekly "+N more": the badge must not cover blocks, and long or merged blocks stay visible ahead of short ones.
-- **Files changed:** `src/schedule/views/WeeklyView.tsx`, `DailyView.tsx`, `layout.ts` (new `clusterLayoutCapped` with priorities) and `views.css`. New `tests/app/weekly-overflow-layout.test.ts`, 3 tests, all pass.
-- **What the diff shows:**
-  - **Item 1** looks implemented: `dragTints`, computed once per drag start; red = time off, blue = other cells.
-  - **Item 2** is implemented with `onClickCapture` on the day card; the copy icon still copies.
-  - **Item 3** is implemented: a 34px "more" strip on the right of overflowing clusters, and priority ordering.
-- **Where it stopped:** it was building test data (staggered short Sunday shifts, a 6–8 AM shift for Sam) for a scripted headless-Edge check. **None of the three items has been seen in a browser yet.**
-- **To finish:**
-  - Item 1: whether "valid" should exclude cells where the drop would overlap the dragged person's other shifts. Right now only time off is excluded; compare with the drop handler's own checks.
-  - Mobile Weekly at 375px.
-  - Screenshot a mid-drag Weekly view, the Daily paste-on-block flow, and a crowded Weekly day.
-
-### 4. manager-pages: edits made, screenshots taken, report never sent, not reviewed
-
-- **Files changed:**
-  - `src/manager/SwapsPage.tsx` and `src/manager/TimeOffPage.tsx`: the "Approved Requests (n)" and "Denied Requests (n)" sections now always show, with "No approved requests" / "No denied requests" when empty (spec 6.6 / 6.7).
-  - `src/manager/components/RoleModal.tsx` and `src/manager/PresetPage.tsx`: validation errors now also show as a toast (spec: "always toast errors"), and the inline error clears when the field changes.
-  - `src/components/shell/shell.css`: the sidebar "Employee View" button gets the `#EFF6FF` background, `#DBEAFE` on hover.
-  - `src/manager/manager.css`: likely the Roles card fix that stops "N employees" wrapping, plus styles for the above. Check it.
-- **Where it stopped:** it was looking at its own screenshots (`desktop-roles`, `mobile-roles`, `desktop-swaps`, `mobile-role-modal-validation`), apparently its final check. Those screenshots are on the work PC only.
-- **To finish:** review the diff. Re-check in the browser at 1280px and 375px:
-  - Swaps and Time Off with empty sections;
-  - the toast in the Role modal;
-  - the sidebar button;
-  - long role names on the Roles cards.
-
-### 5. foundation-ui: fix done and reported (18/18 browser checks passed); review barely started; needs a decision
-
-- **Files changed:**
-  - `src/components/ui/Modal.tsx`: the header X is replaced by a blue text button, **"Cancel"** by default or **"Done"** through the new `closeLabel` prop (spec ~794). Escape still closes.
-  - `src/styles/global.css`: `.modal-close-btn` style.
-  - `src/lib/currentPerson.tsx`: Employee View survives a page reload. It is saved in sessionStorage as the manager's id, so it only comes back for that same manager, and it is cleared when the person changes.
-  - `src/employee/DayDetailPage.tsx`: an invalid date such as `/shifts/day/2026-02-30` now redirects to today instead of quietly showing it.
-- **Verified in a browser:** desktop and mobile modals; Employee View after reload, a stale value, and exit; three invalid-date URLs redirect, and a valid one stays put.
-- **⚠ Decision needed:** about 12 modals already have their own footer "Cancel", so they now show **two Cancel buttons**, one in the header and one in the footer:
-  - Manager: `RoleModal`, `PersonModal`, `UnavailabilityModal`, `PresetPage`
-  - Schedule: `AutoScheduleModal`, `CreateShiftModal`, `EditShiftModal`
-  - Employee: `TimeOffRequestModal`, `UnavailabilityModals` (×2)
-  - Chat: `NewMessageModal`, `GroupSettingsModal` (2 sub-modals)
-
-  Options:
-  - **(a) Follow the spec:** remove the footer Cancels and keep only the primary action in the footer.
-  - **(b) Keep the footer Cancels:** add a `hideHeaderClose` prop to `Modal` and use it in those modals.
-
-  Optionally, `GroupSettingsModal` (main) and `RequestSwapModal` could switch to `closeLabel="Done"`.
-- **Where the reviewer stopped:** still reading files. No findings yet.
-
-## To finish, in order
-
-1. Decide on the double Cancel buttons (zone 5) and apply the choice to the modals listed above.
-2. Add `prev.tasksDone = shift.tasksDone;` in `EditShiftModal.tsx` (zone 2).
-3. Review all 5 zones: read each diff, then try to break it, including mobile at 375px, keyboard use and time zones. Faster alternative: re-run the saved workflow with only the review stage, giving each reviewer the zone task and the "Status" notes above.
-4. Do the browser checks that never happened: zone 1 (Auto Schedule conflicts), zone 3 (all three items) and zone 2 (Undo, after step 2).
-5. Run `npx tsc --noEmit`, `npm test`, `npm run test:smoke` and `npx vite build`.
-6. Replace the WIP commit with a proper message, or add commits on top. Then open a PR from `fix/qa-followups` into `lab/step-4-ship`, or into `main` once the lab PRs are merged.
-7. Update `docs/lab/REPORT.md`. Its test count (77) predates `tests/app/`, and `npm test` now runs `tests/**/*.test.ts`.
+- **Concurrent write during a scheduler commit.** If another request adds an overlapping shift between the commit's re-check and its insert, the database exclusion constraint refuses it and the whole commit returns 409, as before this branch. Data stays correct. A fix would retry with savepoints.
+- **Undo after the old role's tasks were reordered.** Ticks are restored by position. If the role's task list was reordered between the edit and Ctrl+Z, ticks land on the wrong tasks. A fix would restore by task name, like the role-edit remap does.
+- **Residual of the rule 11 fix.** A manager could still change a role and change it back with chosen ticks through the API. Fully closing it needs the server to remember the checklist from the role change. The app has no login, so "View as" lets anyone act as anyone anyway.
+- **DST.** A preset that spans the spring-forward hour (e.g. Sunday 01:00–04:00) can show two different time ranges for the same slot in the commit conflict list.
+- **"+N more" packing.** The capped layout places blocks greedily by priority. In contrived clusters it hides a block that a smarter packing could have shown. It never overlaps blocks, and the badge lists the rest.
+- **Two tabs.** With Employee View open in one tab and a different person picked in another, reloading the first tab follows the browser-wide person and drops the preview. This was judged the safe outcome.
 
 ## Items deliberately not changed (decided earlier, see REPORT/DECISIONS)
 
@@ -144,3 +85,8 @@ These are the leftovers from the QA pass (run `wf_12440210-829`, all 6 testers f
   - quick-entry `12-8` parsing as 12 PM–8 AM;
   - pasting a role the person doesn't hold;
   - managers getting notified about their own edits.
+
+## Next
+
+1. Push `fix/qa-followups`.
+2. Open a PR into `lab/step-4-ship`, or into `main` once the lab PRs are merged. Consider squashing the WIP commit when merging.
