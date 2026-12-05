@@ -211,3 +211,23 @@ test('a skipped assignment is reported against its own preset entry, even when t
   const slot = res.body.conflicts.filter((c) => c.startsWith(day));
   assert.deepEqual(slot, [`${day}: Sam One already has a shift at this time`, `${day}: Need 2 Server, only found 1`]);
 });
+
+test('an entry re-timed after the preview: its kept assignment still fills a twin entry with that exact slot', async () => {
+  const putPreset = (shifts: PresetShift[]) =>
+    t.call<{ data: { shifts: PresetShift[] } }>('PUT', '/preset', { personId: boss.id, body: { data: { shifts } }, tz: UTC });
+  const e: PresetShift = { id: 'e', dayOfWeek: 1, startTime: '09:00', endTime: '17:00', durationHours: 8, roles: [{ roleId: server.id, count: 1 }] };
+  const f: PresetShift = { id: 'f', dayOfWeek: 1, startTime: '09:00', endTime: '17:00', durationHours: 8, roles: [{ roleId: server.id, count: 1 }] };
+  assert.equal((await putPreset([e, f])).status, 200);
+  // The preview gave Sue to entry E. Before the commit, E moves to 10:00-18:00 (same id).
+  const saved = await putPreset([{ ...e, startTime: '10:00', endTime: '18:00' }, f]);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const eId = saved.body.data.shifts.find((x) => x.startTime === '10:00')!.id;
+  assert.equal(eId, 'e', 'the server keeps the entry id');
+
+  const mon = new Date(futureMonday().getTime() + 49 * DAY);
+  const res = await commit(mon, [{ ...assignment(sue, at(mon, 9), 8), presetShiftId: eId }]);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.created.length, 1);
+  const shortages = res.body.conflicts.filter((c) => c.startsWith(`Monday ${dateLabel(mon)}`));
+  assert.deepEqual(shortages, [`Monday ${dateLabel(mon)} 10:00-18:00: No available employees for Server`]);
+});
