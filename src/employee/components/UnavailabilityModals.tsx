@@ -101,9 +101,6 @@ export function AddUnavailabilityModal({ open, onClose }: { open: boolean; onClo
       width={520}
       footer={
         <>
-          <button className="btn btn-grey" onClick={onClose}>
-            Cancel
-          </button>
           <button className="btn btn-primary" onClick={onSave} disabled={!canSave}>
             {save.isPending ? 'Saving...' : 'Add Unavailability'}
           </button>
@@ -194,9 +191,6 @@ export function EditUnavailabilityModal({ item, onClose }: { item: Unavailabilit
       width={480}
       footer={
         <>
-          <button className="btn btn-grey" onClick={onClose}>
-            Cancel
-          </button>
           <button
             className="btn btn-primary"
             disabled={!canSave}

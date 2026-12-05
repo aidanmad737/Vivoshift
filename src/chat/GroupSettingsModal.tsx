@@ -215,9 +215,6 @@ export function GroupSettingsModal({ open, onClose, conversation: c, onLeft }: P
         width={520}
         footer={
           <>
-            <button type="button" className="btn btn-grey" onClick={() => setScreen('main')}>
-              Cancel
-            </button>
             <button type="button" className="btn btn-primary" disabled={addSel.length === 0 || busy} onClick={addMembers}>
               {addSel.length > 0 ? `Add ${addSel.length} Member${addSel.length === 1 ? '' : 's'}` : 'Add Members'}
             </button>
@@ -265,9 +262,6 @@ export function GroupSettingsModal({ open, onClose, conversation: c, onLeft }: P
         width={520}
         footer={
           <>
-            <button type="button" className="btn btn-grey" onClick={() => setScreen('main')}>
-              Cancel
-            </button>
             {leaving ? (
               <button type="button" className="btn btn-danger" disabled={!newAdmin || busy} onClick={transferAndLeave}>
                 Transfer Admin &amp; Leave Group
@@ -300,11 +294,7 @@ export function GroupSettingsModal({ open, onClose, conversation: c, onLeft }: P
       onClose={onClose}
       title="Group Settings"
       width={520}
-      headerRight={
-        <button type="button" className="btn btn-ghost" onClick={onClose}>
-          Done
-        </button>
-      }
+      closeLabel="Done"
     >
       <div className="ch-gs">
         <div className="field">

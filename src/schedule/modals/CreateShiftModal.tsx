@@ -226,9 +226,6 @@ export function CreateShiftModal({ prefill, people, roles, rolesById, ask, onClo
 
   const footer = (
     <>
-      <button className="btn btn-grey" onClick={onClose} disabled={submitting}>
-        Cancel
-      </button>
       <button className="btn btn-primary" onClick={submit} disabled={submitting}>
         {submitting ? 'Creating...' : tab === 'single' ? 'Create Shift' : 'Create Shifts'}
       </button>
