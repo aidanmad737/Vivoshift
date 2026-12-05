@@ -1,6 +1,6 @@
 # Handoff: QA follow-up fixes
 
-Updated 2026-12-04, evening (home PC). This file describes branch `fix/qa-followups`. The lab work (Steps 1–4) is finished and lives on its own branches; see `docs/lab/REPORT.md`.
+Updated 2026-12-05 (home PC). This file describes branch `fix/qa-followups`. The lab work (Steps 1–4) is finished and lives on its own branches; see `docs/lab/REPORT.md`.
 
 **Status: finished, reviewed and browser-checked. PR open: [#1](https://github.com/aidanmad737/Vivoshift/pull/1).** The "To finish" list from the work-PC handoff is done. The lab PRs (#2–#5) are open too; see "Next" below.
 
@@ -100,4 +100,8 @@ npm test && npm run test:smoke
    | [#1](https://github.com/aidanmad737/Vivoshift/pull/1) | `fix/qa-followups` → `lab/step-4-ship` |
 
 3. Merge in order: #2, #3, #4, #5, #1. Before merging each one, retarget the next PR in the stack to `main`, so GitHub doesn't close it when the merged branch is deleted. Consider squashing the WIP commit in #1.
-4. CI (`.github/workflows/ci.yml`, added in step 4) had not started on any PR as of 2026-12-05: no workflow runs show, though Actions is enabled. Check the Actions tab. It should run on the first push to `main` after #5 merges.
+4. ~~Get CI running.~~ Fixed 2026-12-05. CI (`.github/workflows/ci.yml`, added in step 4) passes on [#5](https://github.com/aidanmad737/Vivoshift/pull/5) and [#1](https://github.com/aidanmad737/Vivoshift/pull/1).
+   - **Cause:** GitHub had never registered the workflow. The file lived only on branches it never ran on, so PR events started nothing. GitHub doesn't document this.
+   - **Fix:** one push-triggered run from a throwaway branch (since deleted) registered "CI". Closing and reopening the PRs then started it.
+   - **If it happens again:** check `gh api repos/aidanmad737/Vivoshift/actions/workflows`. If CI isn't listed, give it one run, then close and reopen the PR.
+   - #2–#4 never show CI, because `ci.yml` arrives in step 4. CI will run on every PR once it is on `main`.
