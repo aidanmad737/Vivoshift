@@ -2,7 +2,7 @@
 
 Updated 2026-12-04, evening (home PC). This file describes branch `fix/qa-followups`. The lab work (Steps 1–4) is finished and lives on its own branches; see `docs/lab/REPORT.md`.
 
-**Status: finished, reviewed and browser-checked. Ready for a PR.** The "To finish" list from the work-PC handoff is done, except opening the PR (see "Next" below).
+**Status: finished, reviewed and browser-checked. PR open: [#1](https://github.com/aidanmad737/Vivoshift/pull/1).** The "To finish" list from the work-PC handoff is done. The lab PRs (#2–#5) are open too; see "Next" below.
 
 ## Where everything is
 
@@ -89,4 +89,15 @@ npm test && npm run test:smoke
 ## Next
 
 1. ~~Push `fix/qa-followups`.~~ Done 2026-12-04.
-2. Open a PR into `lab/step-4-ship`, or into `main` once the lab PRs are merged: https://github.com/aidanmad737/Vivoshift/compare/lab/step-4-ship...fix/qa-followups?expand=1 . The Claude GitHub connector got 403 when creating it, so open it by hand. None of the lab PRs (steps 1–4) are open yet either. Consider squashing the WIP commit when merging.
+2. ~~Open the PRs.~~ Done 2026-12-05 with the GitHub CLI (`gh`, logged in on the home PC; the Claude GitHub connector can read but gets 403 when creating PRs):
+
+   | PR | Branch → base |
+   |---|---|
+   | [#2](https://github.com/aidanmad737/Vivoshift/pull/2) | `lab/step-1-tests` → `main` |
+   | [#3](https://github.com/aidanmad737/Vivoshift/pull/3) | `lab/step-2-db-enforcement` → `lab/step-1-tests` |
+   | [#4](https://github.com/aidanmad737/Vivoshift/pull/4) | `lab/step-3-mcp` → `lab/step-2-db-enforcement` |
+   | [#5](https://github.com/aidanmad737/Vivoshift/pull/5) | `lab/step-4-ship` → `lab/step-3-mcp` |
+   | [#1](https://github.com/aidanmad737/Vivoshift/pull/1) | `fix/qa-followups` → `lab/step-4-ship` |
+
+3. Merge in order: #2, #3, #4, #5, #1. Before merging each one, retarget the next PR in the stack to `main`, so GitHub doesn't close it when the merged branch is deleted. Consider squashing the WIP commit in #1.
+4. CI (`.github/workflows/ci.yml`, added in step 4) had not started on any PR as of 2026-12-05: no workflow runs show, though Actions is enabled. Check the Actions tab. It should run on the first push to `main` after #5 merges.
