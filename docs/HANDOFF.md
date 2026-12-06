@@ -105,4 +105,4 @@ npm test && npm run test:smoke
    - **Fix:** one push-triggered run from a throwaway branch (since deleted) registered "CI". Closing and reopening the PRs then started it.
    - **If it happens again:** check `gh api repos/aidanmad737/Vivoshift/actions/workflows`. If CI isn't listed, give it one run, then close and reopen the PR.
    - #2–#4 never show CI, because `ci.yml` arrives in step 4. CI will run on every PR once it is on `main`.
-   - **Actions bumped to v5** on this branch (commit 34c75d0): `actions/checkout` and `actions/setup-node` v4 targeted the deprecated Node.js 20 runtime and logged a warning on every run. v5 runs on Node.js 24, and CI passes with no warnings. #5 still uses v4 and keeps the warning until #1 merges. That does no harm.
+   - **Actions bumped to v5** on this branch (commit 34c75d0): `actions/checkout` and `actions/setup-node` v4 targeted the deprecated Node.js 20 runtime and logged a warning on every run. v5 runs on Node.js 24, and CI passes with no warnings. #5 still uses v4 and keeps the warning until #1 merges. That does no harm. PR #1's description lists the bump under "CI" and in "Testing".
