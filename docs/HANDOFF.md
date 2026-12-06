@@ -1,8 +1,8 @@
 # Handoff: QA follow-up fixes
 
-Updated 2026-12-05 (home PC). This file describes branch `fix/qa-followups`. The lab work (Steps 1–4) is finished and lives on its own branches; see `docs/lab/REPORT.md`.
+Updated 2026-12-06 (home PC). This file describes branch `fix/qa-followups`. The lab work (Steps 1–4) is finished and lives on its own branches; see `docs/lab/REPORT.md`.
 
-**Status: finished, reviewed and browser-checked. PR open: [#1](https://github.com/aidanmad737/Vivoshift/pull/1).** The "To finish" list from the work-PC handoff is done. The lab PRs (#2–#5) are open too; see "Next" below.
+**Status: finished, reviewed and browser-checked. PR open: [#1](https://github.com/aidanmad737/Vivoshift/pull/1).** The "To finish" list from the work-PC handoff is done. The lab PRs (#2–#5) are open too; see "Next" below. As of 2026-12-06, none of the five is merged.
 
 ## Where everything is
 
@@ -103,6 +103,7 @@ npm test && npm run test:smoke
 4. ~~Get CI running.~~ Fixed 2026-12-05. CI (`.github/workflows/ci.yml`, added in step 4) passes on [#5](https://github.com/aidanmad737/Vivoshift/pull/5) and [#1](https://github.com/aidanmad737/Vivoshift/pull/1).
    - **Cause:** GitHub had never registered the workflow. The file lived only on branches it never ran on, so PR events started nothing. GitHub doesn't document this.
    - **Fix:** one push-triggered run from a throwaway branch (since deleted) registered "CI". Closing and reopening the PRs then started it.
+   - **Since the fix:** every push to #1 has started CI by itself, and every run has passed. The last one checked ran on 927a681 ([run 47585658221](https://github.com/aidanmad737/Vivoshift/actions/runs/47585658221), 1m25s).
    - **If it happens again:** check `gh api repos/aidanmad737/Vivoshift/actions/workflows`. If CI isn't listed, give it one run, then close and reopen the PR.
    - #2–#4 never show CI, because `ci.yml` arrives in step 4. CI will run on every PR once it is on `main`.
    - **Actions bumped to v5** on this branch (commit 34c75d0): `actions/checkout` and `actions/setup-node` v4 targeted the deprecated Node.js 20 runtime and logged a warning on every run. v5 runs on Node.js 24, and CI passes with no warnings. #5 still uses v4 and keeps the warning until #1 merges. That does no harm. PR #1's description lists the bump under "CI" and in "Testing".
