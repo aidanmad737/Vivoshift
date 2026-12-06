@@ -172,19 +172,11 @@ export function ManagerSwapsPage() {
         <div className="mg-swap-grid">{pending.map(renderCard)}</div>
       )}
 
-      {approved.length > 0 && (
-        <>
-          <div className="mg-section-title">Approved Requests ({approved.length})</div>
-          <div className="mg-swap-grid">{approved.map(renderCard)}</div>
-        </>
-      )}
+      <div className="mg-section-title">Approved Requests ({approved.length})</div>
+      {approved.length === 0 ? <div className="muted small">No approved requests</div> : <div className="mg-swap-grid">{approved.map(renderCard)}</div>}
 
-      {denied.length > 0 && (
-        <>
-          <div className="mg-section-title">Denied Requests ({denied.length})</div>
-          <div className="mg-swap-grid">{denied.map(renderCard)}</div>
-        </>
-      )}
+      <div className="mg-section-title">Denied Requests ({denied.length})</div>
+      {denied.length === 0 ? <div className="muted small">No denied requests</div> : <div className="mg-swap-grid">{denied.map(renderCard)}</div>}
     </div>
   );
 }

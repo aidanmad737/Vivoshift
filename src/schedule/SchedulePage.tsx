@@ -433,6 +433,7 @@ export function SchedulePage() {
     viewMode: effectiveView,
     weekStart: ws,
     shifts: filteredShifts,
+    allShifts: data.shifts,
     people: data.people,
     roles: data.roles,
     rolesById: data.rolesById,

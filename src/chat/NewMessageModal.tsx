@@ -90,9 +90,6 @@ export function NewMessageModal({ open, onClose }: { open: boolean; onClose: () 
       footer={
         tab === 'group' ? (
           <>
-            <button type="button" className="btn btn-grey" onClick={onClose}>
-              Cancel
-            </button>
             <button type="button" className="btn btn-primary" disabled={selected.length < 2 || busy} onClick={createGroup}>
               Create
             </button>
