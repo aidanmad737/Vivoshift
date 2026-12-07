@@ -150,6 +150,9 @@ async function insertChunks<T>(rows: T[], fn: (chunk: T[]) => Promise<unknown>, 
 
 async function importAll(tx: DbOrTx, d: ExportData): Promise<void> {
   const now = new Date();
+  // Restoring historical rows: decided swaps, past swap offers and overridden shifts are all valid history.
+  // Transaction-local flags read by the triggers in migration 0001_db_enforcement (rule 1 still applies).
+  await tx.execute(sql`select set_config('vivoshift.restore', 'on', true), set_config('vivoshift.override_conflicts', 'on', true)`);
   await truncateAll(tx);
 
   await tx.insert(organization).values({

@@ -38,10 +38,28 @@ app.use('*', async (c, next) => {
   await next();
 });
 
+/** Postgres error (possibly wrapped by Drizzle) -> SQLSTATE + message. */
+function pgError(err: unknown): { code: string; message: string } | null {
+  for (let e: unknown = err, i = 0; e && i < 4; i++) {
+    const x = e as { code?: unknown; message?: unknown; cause?: unknown };
+    if (typeof x.code === 'string' && /^[0-9A-Z]{5}$/.test(x.code)) return { code: x.code, message: String(x.message ?? '') };
+    e = x.cause;
+  }
+  return null;
+}
+
 app.onError((err, c) => {
   if (err instanceof HttpError) {
     return c.json({ error: err.code, message: err.message, ...(err.extra ?? {}) }, err.status);
   }
+  // Rules enforced by the database itself (migration 0001_db_enforcement). The API checks these first
+  // with friendlier messages; these mappings cover races and any path that skipped the API check.
+  const pg = pgError(err);
+  if (pg?.code === '23P01') {
+    return c.json({ error: 'overlap', message: 'This person is already scheduled during this time.' }, 409);
+  }
+  if (pg?.code === 'VSTOF') return c.json({ error: 'time_off_conflict', message: pg.message, conflicts: [] }, 409);
+  if (pg?.code === 'VSPST' || pg?.code === 'VSSWP') return c.json({ error: 'validation', message: pg.message }, 400);
   console.error(err);
   return c.json({ error: 'server_error', message: err instanceof Error ? err.message : 'Something went wrong' }, 500);
 });

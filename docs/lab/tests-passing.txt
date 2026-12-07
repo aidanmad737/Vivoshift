@@ -1,0 +1,82 @@
+# Vivoshift lab - Step 2: tests after database enforcement
+# Command: npm test   (node:test via tsx; each file gets an in-memory PGlite with every migration in server/db/migrations applied)
+# Date: 2026-12-04T18:55:41.674Z   Node: v26.14.0   Exit code: 0
+
+
+> vivoshift@1.0.0 test
+> tsx --test --test-reporter=spec "tests/lab/*.test.ts"
+
+✔ database refuses an overlapping shift for the same person (direct INSERT, no API) (8.763ms)
+✔ database refuses an overlapping UPDATE that moves a shift onto another (16.3392ms)
+✔ database allows back-to-back shifts for the same person (4.3142ms)
+✔ database allows the same hours for different people (4.6309ms)
+✔ API refuses an overlap with 409 and the spec message (77.2861ms)
+✔ API: shift stays with the requester until the coworker accepts AND the manager approves (256.5941ms)
+✔ API: coworker declines -> shift unchanged (36.4423ms)
+✔ API: manager denies -> shift unchanged (67.3239ms)
+✔ database refuses skipping the coworker step (employee_pending -> approved) (13.4814ms)
+✔ database refuses creating a swap that is already approved (8.5335ms)
+✔ database reassigns the shift itself when a pending swap is approved (trigger), and only then (14.8856ms)
+✔ database: a denied swap leaves the shift unchanged and cannot be re-approved (15.4744ms)
+✔ API refuses offering a shift that has ended (62.7686ms)
+✔ database refuses a swap request for a shift that has ended (direct INSERT) (9.914ms)
+✔ database still accepts a swap request for a future shift (5.5375ms)
+✔ API: requester can cancel while employee_pending (102.932ms)
+✔ API: requester can cancel while pending (25.5693ms)
+✔ API: only the requester can cancel (17.6914ms)
+✔ API: requester cannot cancel once approved (16.4899ms)
+✔ database refuses deleting a swap that is approved (direct DELETE) (8.905ms)
+✔ API: requester cannot cancel once denied (12.4547ms)
+✔ database refuses deleting a swap that is denied (direct DELETE) (10.5907ms)
+✔ database: deleting a shift still cascades to its swap history (11.7972ms)
+✔ API: shift during approved time off -> 409 time_off_conflict (79.1622ms)
+✔ API: manager override schedules it anyway (32.5511ms)
+✔ API: pending time off does not block (30.856ms)
+✔ API: weekly unavailability -> 409 unavailability_conflict warning (in the browser timezone) (17.9214ms)
+✔ API: unavailability override schedules it anyway (15.9455ms)
+✔ database refuses a shift inside approved time off without an override (direct INSERT) (7.1242ms)
+✔ database accepts it when the transaction carries the manager override flag (4.8493ms)
+✔ database allows shifts next to (not inside) approved time off (3.2007ms)
+✔ preview lists unfillable slots and creates nothing (5.7276ms)
+✔ never assigns a role the person does not hold (0.8606ms)
+✔ commit succeeds (0.4241ms)
+✔ never gives one person two shifts in a day (0.2576ms)
+✔ never schedules during weekly unavailability or approved time off (0.2319ms)
+✔ never exceeds 40 hours in the week (existing shifts count) (0.2111ms)
+✔ employee gets 403 for POST /shifts (62.9664ms)
+✔ employee gets 403 for PATCH /shifts/:id (5.8283ms)
+✔ employee gets 403 for DELETE /shifts/:id (7.0377ms)
+✔ employee gets 403 for POST /shifts/bulk-delete (5.801ms)
+✔ employee gets 403 for POST /shifts/clear-week (7.6926ms)
+✔ employee gets 403 for POST /swaps/:id/decide (4.3481ms)
+✔ employee gets 403 for POST /time-off/:id/decide (3.3954ms)
+✔ employee gets 403 for POST /people (2.9881ms)
+✔ employee gets 403 for PATCH /people/:id (6.0161ms)
+✔ employee gets 403 for PATCH /people/:id (3.8016ms)
+✔ employee gets 403 for POST /people/:id/promote (3.1301ms)
+✔ employee gets 403 for DELETE /people/:id (3.1342ms)
+✔ employee gets 403 for PUT /people/:id/roles (4.7922ms)
+✔ employee gets 403 for POST /roles (2.9213ms)
+✔ employee gets 403 for PATCH /roles/1 (2.1772ms)
+✔ employee gets 403 for DELETE /roles/1 (2.1805ms)
+✔ employee gets 403 for PUT /preset (2.6658ms)
+✔ employee gets 403 for POST /scheduler/preview (2.6707ms)
+✔ employee gets 403 for POST /scheduler/commit (5.0208ms)
+✔ employee gets 403 for POST /org/reset (3.1327ms)
+✔ employee gets 403 for GET /org/export (2.6891ms)
+✔ nothing changed after the refused attempts (7.0229ms)
+✔ a request with no identity gets 401 on manager routes (0.9675ms)
+✔ the same calls succeed for a manager (control) (6.784ms)
+﹣ business A cannot read business B shifts — N/A: single organization by design (see DECISIONS.md) (1.5125ms) # SKIP
+✔ an employee only sees their own time-off requests (42.2649ms)
+✔ an employee only sees swaps they are part of (4.5947ms)
+✔ an employee cannot read a direct conversation they are not in (47.9456ms)
+✔ managers see everyone (control) (4.9069ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 65
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 17324.7291
