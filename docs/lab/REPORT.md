@@ -113,6 +113,18 @@ The same refusal comes back when the call adds `role: "manager", isManager: true
 | `9-mcp-server` | the MCP server lists its tools · an employee-keyed server can read shifts (any-role tool) · an employee-keyed server is refused on the manager-only tool (approve_swap) · claiming to be a manager in the tool arguments does not help · a coworker-keyed server is refused too (only the configured person counts) · a manager-keyed server can approve, and the database moves the shift · the HTTP server will not start without a bearer token · HTTP transport: requests without the right bearer token get 401 |
 | `10-health` | health: 200 with status ok and database reachable, no identity needed · health: reports the commit SHA from VERCEL_GIT_COMMIT_SHA · health: 503 with database reachable=false when the database is down |
 
+### After the lab: QA follow-ups (`tests/app/`, branch `fix/qa-followups`)
+
+`npm test` now runs `tests/**/*.test.ts`, so it also picks up the app tests added with the QA follow-up fixes (details in `docs/HANDOFF.md`):
+
+| File | Tests |
+|---|---|
+| `scheduler-commit` | an assignment overlapping a shift created after the preview is skipped; the rest are inserted · two submitted assignments of one person that overlap: the first is kept, the second skipped · every assignment overlapping -> 409 overlap, nothing inserted or notified · clearFirst clears the week before the re-check · a genuine error still fails the whole commit · clearFirst + every assignment skipped after the delete -> 409 and the clear is rolled back · a skipped assignment is reported against its own preset entry, even when two entries share role and time · an entry re-timed after the preview: its kept assignment still fills a twin entry with that exact slot |
+| `undo-tasks` | a silent PATCH back with the old roleId + tasksDone restores the ticks · silent tasksDone is fitted to the new role's task count · a silent PATCH without a role change ignores tasksDone (rule 11) · a non-silent PATCH ignores tasksDone · bad tasksDone on a silent PATCH -> 400 and nothing changes |
+| `weekly-overflow-layout` | the "+N more" capped layout (3 tests) |
+
+**Run after the follow-ups:** 93 tests, 92 pass, 0 fail, 1 skipped (the N/A business A/B test). Output: `docs/handoff/tests-qa-followups.txt`. On a low-memory machine, if test files fail with `WebAssembly.Memory(): could not allocate memory`, add `--test-concurrency=2`: each file starts its own PGlite.
+
 The 21 manager routes in `7-manager-only`:
 
 - Shifts: POST /shifts, PATCH /shifts/:id, DELETE /shifts/:id, POST /shifts/bulk-delete, POST /shifts/clear-week

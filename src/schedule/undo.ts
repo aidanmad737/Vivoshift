@@ -11,8 +11,12 @@ import type {
   UpdateShiftInput,
 } from '../../shared/types';
 
-/** The fields of a shift that an update/move changed, holding their PREVIOUS values. */
-export type UndoFields = Pick<UpdateShiftInput, 'personId' | 'startTime' | 'durationHours' | 'description' | 'roleId'>;
+/**
+ * The fields of a shift that an update/move changed, holding their PREVIOUS values.
+ * `tasksDone` is the checklist before a role change (the server resets it, rule 5); Undo sends it
+ * back only when it restores `roleId`.
+ */
+export type UndoFields = Pick<UpdateShiftInput, 'personId' | 'startTime' | 'durationHours' | 'description' | 'roleId' | 'tasksDone'>;
 
 export type UndoEntry =
   | { kind: 'create'; ids: Id[] }
@@ -90,7 +94,9 @@ export async function revertEntry(entry: UndoEntry): Promise<void> {
   }
   if (entry.kind === 'update') {
     for (const c of [...entry.changes].reverse()) {
-      const body: UpdateShiftInput = { ...c.prev, overrideConflicts: true, silent: true };
+      const { tasksDone, ...fields } = c.prev;
+      const body: UpdateShiftInput = { ...fields, overrideConflicts: true, silent: true };
+      if (fields.roleId !== undefined && tasksDone) body.tasksDone = tasksDone;
       await api.patch<Shift>(`/shifts/${c.id}`, body);
     }
     return;

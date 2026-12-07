@@ -22,6 +22,8 @@ interface CurrentPersonCtx {
 
 const Ctx = createContext<CurrentPersonCtx | null>(null);
 
+const EMPLOYEE_VIEW_KEY = 'vivoshift_employee_view';
+
 export function sortForViewAs(people: Person[]): Person[] {
   return [...people].sort((a, b) =>
     a.isManager !== b.isManager ? (a.isManager ? -1 : 1) : a.name.localeCompare(b.name),
@@ -32,13 +34,21 @@ export function CurrentPersonProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const peopleQ = useQuery({ queryKey: ['people'], queryFn: () => api.get<Person[]>('/people') });
   const [selectedId, setSelectedId] = useState<string | null>(() => localStorage.getItem(PERSON_STORAGE_KEY));
-  const [employeeView, setEmployeeViewState] = useState(false);
+  // Id of the manager previewing the Employee app; kept in sessionStorage so a reload stays in Employee View.
+  const [employeeViewFor, setEmployeeViewFor] = useState<string | null>(() => sessionStorage.getItem(EMPLOYEE_VIEW_KEY));
 
   const people = useMemo(() => sortForViewAs(peopleQ.data ?? []), [peopleQ.data]);
   const me = useMemo(() => {
     if (!people.length) return null;
     return people.find((p) => p.id === selectedId) ?? people.find((p) => p.isManager) ?? people[0];
   }, [people, selectedId]);
+  const employeeView = !!me?.isManager && employeeViewFor === me.id;
+
+  const writeEmployeeView = useCallback((id: string | null) => {
+    if (id) sessionStorage.setItem(EMPLOYEE_VIEW_KEY, id);
+    else sessionStorage.removeItem(EMPLOYEE_VIEW_KEY);
+    setEmployeeViewFor(id);
+  }, []);
 
   // Keep the API header + localStorage in step with the resolved current person.
   useEffect(() => {
@@ -51,19 +61,28 @@ export function CurrentPersonProvider({ children }: { children: ReactNode }) {
     }
   }, [me, selectedId, peopleQ.isFetching]);
 
+  // Drop a stored Employee View that no longer applies (another person is selected, or they are not a manager).
+  useEffect(() => {
+    if (!me || peopleQ.isFetching || employeeViewFor === null) return;
+    if (employeeViewFor !== me.id || !me.isManager) writeEmployeeView(null);
+  }, [me, peopleQ.isFetching, employeeViewFor, writeEmployeeView]);
+
   const setPersonId = useCallback(
     (id: string) => {
       localStorage.setItem(PERSON_STORAGE_KEY, id);
       setApiPersonId(id);
       setSelectedId(id);
-      setEmployeeViewState(false);
+      writeEmployeeView(null);
       // Person-specific data (time off, swaps, badges, chat...) must refetch under the new identity.
       qc.invalidateQueries();
     },
-    [qc],
+    [qc, writeEmployeeView],
   );
 
-  const setEmployeeView = useCallback((v: boolean) => setEmployeeViewState(v), []);
+  const setEmployeeView = useCallback(
+    (v: boolean) => writeEmployeeView(v && me?.isManager ? me.id : null),
+    [me, writeEmployeeView],
+  );
 
   const value: CurrentPersonCtx = {
     people,

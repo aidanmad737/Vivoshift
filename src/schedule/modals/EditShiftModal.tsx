@@ -69,6 +69,7 @@ export function EditShiftModal({ shift, people, roles, rolesById, ask, onClose, 
     if (roleId !== shift.roleId) {
       body.roleId = roleId;
       prev.roleId = shift.roleId;
+      prev.tasksDone = shift.tasksDone;
     }
     const desc = description.trim() || null;
     if (desc !== (shift.description ?? null)) {
@@ -114,9 +115,6 @@ export function EditShiftModal({ shift, people, roles, rolesById, ask, onClose, 
         <Trash2 size={16} /> Delete Shift
       </button>
       <span className="spacer" />
-      <button className="btn btn-grey" onClick={onClose} disabled={busy}>
-        Cancel
-      </button>
       <button className="btn btn-primary" onClick={update} disabled={busy}>
         {busy ? 'Saving...' : 'Update Shift'}
       </button>

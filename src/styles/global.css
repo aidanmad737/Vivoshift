@@ -552,6 +552,26 @@ a {
   font-weight: 600;
   flex: 1;
 }
+.modal-close-btn {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  padding: var(--sp-1) var(--sp-2);
+  margin-right: calc(-1 * var(--sp-2));
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.modal-close-btn:hover {
+  color: var(--primary-dark);
+  background: var(--primary-tint);
+}
+.modal-close-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 .modal-body {
   padding: var(--sp-5);
   overflow-y: auto;

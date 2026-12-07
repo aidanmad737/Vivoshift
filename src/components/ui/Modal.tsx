@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
 
 export interface ModalProps {
   open: boolean;
@@ -11,8 +10,11 @@ export interface ModalProps {
   footer?: ReactNode;
   /** Max width on desktop (500–650 per spec). Default 560. On mobile the modal is a full-height sheet. */
   width?: number;
-  /** Replace the default close (X) button in the header, e.g. a "Cancel" / "Done" button. */
+  /** Label of the default header close button. Default 'Cancel'. */
+  closeLabel?: 'Cancel' | 'Done';
+  /** Content before the title in the header. */
   headerLeft?: ReactNode;
+  /** Replaces the default Cancel/Done button in the header. */
   headerRight?: ReactNode;
   /** Close when clicking the backdrop. Default true. */
   closeOnBackdrop?: boolean;
@@ -20,7 +22,7 @@ export interface ModalProps {
 }
 
 /** Desktop: centered card over rgba(0,0,0,.6). Mobile: full-height slide-up sheet. Escape closes. */
-export function Modal({ open, onClose, title, children, footer, width = 560, headerLeft, headerRight, closeOnBackdrop = true, bodyClassName }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, width = 560, closeLabel = 'Cancel', headerLeft, headerRight, closeOnBackdrop = true, bodyClassName }: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -48,8 +50,8 @@ export function Modal({ open, onClose, title, children, footer, width = 560, hea
           {headerLeft}
           <div className="modal-title">{title}</div>
           {headerRight ?? (
-            <button className="icon-btn" onClick={onClose} aria-label="Close">
-              <X size={20} />
+            <button type="button" className="modal-close-btn" onClick={onClose}>
+              {closeLabel}
             </button>
           )}
         </div>
