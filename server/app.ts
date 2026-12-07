@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from './db/client.js';
 import { people, personRoles } from './db/schema.js';
 import { HttpError, isUuid, type AppEnv } from './lib/http.js';
@@ -64,7 +64,35 @@ app.onError((err, c) => {
   return c.json({ error: 'server_error', message: err instanceof Error ? err.message : 'Something went wrong' }, 500);
 });
 
-app.get('/health', (c) => c.json({ ok: true }));
+// Health check: is the API up, which commit is deployed, and can it reach the database?
+// 200 when the database answers, 503 when it does not. No identity needed; reveals no data.
+const DB_TIMEOUT_MS = 3000;
+app.get('/health', async (c) => {
+  const started = Date.now();
+  let reachable = false;
+  let error: string | null = null;
+  try {
+    await Promise.race([
+      getDb().execute(sql`select 1`),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), DB_TIMEOUT_MS)),
+    ]);
+    reachable = true;
+  } catch (e) {
+    error = e instanceof Error && e.message === 'timed out' ? 'timed out' : 'connection failed';
+  }
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA || null;
+  return c.json(
+    {
+      status: reachable ? 'ok' : 'degraded',
+      commit: sha,
+      commitShort: sha ? sha.slice(0, 7) : null,
+      environment: process.env.VERCEL_ENV || 'local',
+      database: { reachable, latencyMs: reachable ? Date.now() - started : null, error },
+      checkedAt: new Date().toISOString(),
+    },
+    reachable ? 200 : 503,
+  );
+});
 
 app.route('/people', peopleRoutes);
 app.route('/roles', rolesRoutes);

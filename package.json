@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "db:push": "tsx --env-file-if-exists=.env server/db/push.ts",
     "db:seed": "tsx --env-file-if-exists=.env server/seed.ts",
+    "db:seed:demo": "tsx --env-file-if-exists=.env server/seed.ts",
     "test": "tsx --test --test-reporter=spec \"tests/lab/*.test.ts\"",
     "test:smoke": "tsx server/dev/tests/core.test.ts && tsx server/dev/tests/requests.test.ts && tsx server/dev/tests/chat.test.ts && tsx server/dev/tests/scheduler.test.ts",
     "mcp:http": "tsx --env-file-if-exists=.env mcp/src/http.ts",
