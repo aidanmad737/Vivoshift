@@ -29,6 +29,7 @@
     "server",
     "shared",
     "vite.config.ts",
-    "drizzle.config.ts"
+    "drizzle.config.ts",
+    "tests"
   ]
 }
