@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
-import { getDb, type DbOrTx } from '../db/client';
-import { conversationMembers, conversations, messages, people } from '../db/schema';
-import { HttpError, badRequest, body, forbidden, isUuid, me, notFound, type AppEnv } from '../lib/http';
+import { getDb, type DbOrTx } from '../db/client.js';
+import { conversationMembers, conversations, messages, people } from '../db/schema.js';
+import { HttpError, badRequest, body, forbidden, isUuid, me, notFound, type AppEnv } from '../lib/http.js';
 import type {
   AddMembersInput,
   ConversationMember,
@@ -15,7 +15,7 @@ import type {
   Person,
   SendMessageInput,
   UpdateConversationInput,
-} from '../../shared/types';
+} from '../../shared/types.js';
 
 /**
  * Chat (spec sections 3, 4 rule 12 and 8).

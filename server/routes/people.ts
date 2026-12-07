@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { and, eq, inArray, ne } from 'drizzle-orm';
-import { getDb, type DbOrTx } from '../db/client';
-import { conversationMembers, conversations, people, personRoles, roles } from '../db/schema';
+import { getDb, type DbOrTx } from '../db/client.js';
+import { conversationMembers, conversations, people, personRoles, roles } from '../db/schema.js';
 import type {
   BulkCreatePeopleInput,
   CreatePersonInput,
@@ -9,9 +9,9 @@ import type {
   Person,
   SetPersonRolesInput,
   UpdatePersonInput,
-} from '../../shared/types';
-import { HttpError, badRequest, body, forbidden, isUuid, manager, me, notFound, type AppEnv } from '../lib/http';
-import { loadPeople, loadPerson } from '../lib/shifts/directory';
+} from '../../shared/types.js';
+import { HttpError, badRequest, body, forbidden, isUuid, manager, me, notFound, type AppEnv } from '../lib/http.js';
+import { loadPeople, loadPerson } from '../lib/shifts/directory.js';
 
 export const peopleRoutes = new Hono<AppEnv>();
 

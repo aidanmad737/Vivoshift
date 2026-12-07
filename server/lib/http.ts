@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { Person, SoftConflict } from '../../shared/types';
+import type { Person, SoftConflict } from '../../shared/types.js';
 
 export class HttpError extends Error {
   constructor(

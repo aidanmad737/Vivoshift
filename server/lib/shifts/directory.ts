@@ -1,10 +1,10 @@
 // People / role lookups shared by the people, roles and shifts routes.
 import { eq, inArray } from 'drizzle-orm';
-import type { DbOrTx } from '../../db/client';
-import { people, personRoles, roles } from '../../db/schema';
-import type { Person } from '../../../shared/types';
-import { notFound } from '../http';
-import { toPerson, type RoleRow } from '../serialize';
+import type { DbOrTx } from '../../db/client.js';
+import { people, personRoles, roles } from '../../db/schema.js';
+import type { Person } from '../../../shared/types.js';
+import { notFound } from '../http.js';
+import { toPerson, type RoleRow } from '../serialize.js';
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });

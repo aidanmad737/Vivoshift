@@ -1,7 +1,7 @@
 // Demo seed (spec section 10). Idempotent: TRUNCATEs every table, then reseeds inside one transaction.
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import type { Db, DbOrTx } from '../db/client';
+import type { Db, DbOrTx } from '../db/client.js';
 import {
   conversationMembers,
   conversations,
@@ -16,11 +16,11 @@ import {
   swapRequests,
   timeOffRequests,
   unavailability,
-} from '../db/schema';
-import type { NotificationType, PresetShift } from '../../shared/types';
-import { findSoftConflicts } from '../lib/conflicts';
-import { addDays, commitScheduleTx, previewSchedule, sortPresetShifts, weekBounds, localInstant } from '../lib/scheduler';
-import { dayjs, fmt, isValidTz, overlaps, endFrom } from '../lib/time';
+} from '../db/schema.js';
+import type { NotificationType, PresetShift } from '../../shared/types.js';
+import { findSoftConflicts } from '../lib/conflicts.js';
+import { addDays, commitScheduleTx, previewSchedule, sortPresetShifts, weekBounds, localInstant } from '../lib/scheduler.js';
+import { dayjs, fmt, isValidTz, overlaps, endFrom } from '../lib/time.js';
 
 export const ALL_TABLES = [
   'organization',

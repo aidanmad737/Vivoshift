@@ -1,7 +1,7 @@
 // Smoke test for the seed, preset, scheduler and org routes.
 // Run: npx tsx server/dev/tests/scheduler.test.ts
 import { asc, eq, sql } from 'drizzle-orm';
-import { setupTestApp } from '../testApp';
+import { setupTestApp } from '../testApp.js';
 import {
   conversationMembers,
   conversations,
@@ -15,7 +15,7 @@ import {
   swapRequests,
   timeOffRequests,
   unavailability,
-} from '../../db/schema';
+} from '../../db/schema.js';
 import type {
   ExportData,
   Organization,
@@ -23,10 +23,10 @@ import type {
   PresetTemplate,
   SchedulerCommitResult,
   SchedulerPreviewResult,
-} from '../../../shared/types';
-import { runSeed } from '../../seed/data';
-import { addDays, computeSchedule, localInstant, weekBounds, type ScheduleInput } from '../../lib/scheduler';
-import { clockToMinutes, dayjs, localDaySegments, overlaps, endFrom } from '../../lib/time';
+} from '../../../shared/types.js';
+import { runSeed } from '../../seed/data.js';
+import { addDays, computeSchedule, localInstant, weekBounds, type ScheduleInput } from '../../lib/scheduler.js';
+import { clockToMinutes, dayjs, localDaySegments, overlaps, endFrom } from '../../lib/time.js';
 
 const TZ = 'America/New_York';
 let failures = 0;

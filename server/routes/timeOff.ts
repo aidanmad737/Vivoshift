@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { getDb } from '../db/client';
-import { people, timeOffRequests } from '../db/schema';
-import { badRequest, body, forbidden, isUuid, manager, me, notFound, tz, type AppEnv } from '../lib/http';
-import { managerIds, notify } from '../lib/notify';
-import { toTimeOff } from '../lib/serialize';
-import { fmt, overlapsInclusive } from '../lib/time';
-import type { CreateTimeOffInput, DecideInput, OkResult, TimeOffRequest } from '../../shared/types';
+import { getDb } from '../db/client.js';
+import { people, timeOffRequests } from '../db/schema.js';
+import { badRequest, body, forbidden, isUuid, manager, me, notFound, tz, type AppEnv } from '../lib/http.js';
+import { managerIds, notify } from '../lib/notify.js';
+import { toTimeOff } from '../lib/serialize.js';
+import { fmt, overlapsInclusive } from '../lib/time.js';
+import type { CreateTimeOffInput, DecideInput, OkResult, TimeOffRequest } from '../../shared/types.js';
 
 export const timeOffRoutes = new Hono<AppEnv>();
 

@@ -1,7 +1,7 @@
 // Smoke test for time off, unavailability, swaps, notifications and badges.
 // Run: npx tsx server/dev/tests/requests.test.ts
 import { eq } from 'drizzle-orm';
-import { setupTestApp } from '../testApp';
+import { setupTestApp } from '../testApp.js';
 import {
   conversationMembers,
   conversations,
@@ -10,8 +10,8 @@ import {
   people,
   shifts,
   swapRequests,
-} from '../../db/schema';
-import { fmt } from '../../lib/time';
+} from '../../db/schema.js';
+import { fmt } from '../../lib/time.js';
 import type {
   AppNotification,
   Badges,
@@ -19,7 +19,7 @@ import type {
   SwapRequest,
   TimeOffRequest,
   Unavailability,
-} from '../../../shared/types';
+} from '../../../shared/types.js';
 
 const TZ = 'America/Denver';
 let passed = 0;

@@ -11,8 +11,8 @@ import { sql } from 'drizzle-orm';
 
 export async function setupTestApp() {
   process.env.DATABASE_URL = 'pglite:memory://';
-  const { getDb } = await import('../db/client');
-  const { app } = await import('../app');
+  const { getDb } = await import('../db/client.js');
+  const { app } = await import('../app.js');
   const db = getDb();
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migrations');
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {

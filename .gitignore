@@ -4,3 +4,5 @@ dist
 .pglite
 *.log
 .claude/
+.vercel
+.env*

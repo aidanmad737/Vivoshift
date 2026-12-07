@@ -1,5 +1,5 @@
 import type { InferSelectModel } from 'drizzle-orm';
-import type * as s from '../db/schema';
+import type * as s from '../db/schema.js';
 import type {
   AppNotification,
   NotificationType,
@@ -9,7 +9,7 @@ import type {
   Shift,
   TimeOffRequest,
   Unavailability,
-} from '../../shared/types';
+} from '../../shared/types.js';
 
 export type PersonRow = InferSelectModel<typeof s.people>;
 export type RoleRow = InferSelectModel<typeof s.roles>;

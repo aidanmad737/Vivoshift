@@ -1,13 +1,13 @@
 import { Hono, type Context } from 'hono';
 import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
-import { getDb, type DbOrTx } from '../db/client';
-import { people, shifts, swapRequests } from '../db/schema';
-import { assertNoOverlap, personName } from '../lib/conflicts';
-import { badRequest, body, forbidden, isUuid, manager, me, notFound, tz, type AppEnv } from '../lib/http';
-import { managerIds, notify } from '../lib/notify';
-import { shiftEnd, toShift, type ShiftRow, type SwapRow } from '../lib/serialize';
-import { fmt } from '../lib/time';
-import { optionalText } from './timeOff';
+import { getDb, type DbOrTx } from '../db/client.js';
+import { people, shifts, swapRequests } from '../db/schema.js';
+import { assertNoOverlap, personName } from '../lib/conflicts.js';
+import { badRequest, body, forbidden, isUuid, manager, me, notFound, tz, type AppEnv } from '../lib/http.js';
+import { managerIds, notify } from '../lib/notify.js';
+import { shiftEnd, toShift, type ShiftRow, type SwapRow } from '../lib/serialize.js';
+import { fmt } from '../lib/time.js';
+import { optionalText } from './timeOff.js';
 import type {
   AcceptAndApproveInput,
   CreateSwapInput,
@@ -15,7 +15,7 @@ import type {
   OkResult,
   SwapRequest,
   SwapStatus,
-} from '../../shared/types';
+} from '../../shared/types.js';
 
 export const swapsRoutes = new Hono<AppEnv>();
 
