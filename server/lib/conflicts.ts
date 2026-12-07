@@ -1,10 +1,10 @@
 import { and, eq, gt, inArray, lt, notInArray, sql } from 'drizzle-orm';
-import type { DbOrTx } from '../db/client';
-import { people, shifts, timeOffRequests, unavailability } from '../db/schema';
-import type { SoftConflict, TimeOffConflict, UnavailabilityConflict } from '../../shared/types';
-import { overlapError } from './http';
-import { hhmm, type ShiftRow } from './serialize';
-import { clockToMinutes, localDaySegments } from './time';
+import type { DbOrTx } from '../db/client.js';
+import { people, shifts, timeOffRequests, unavailability } from '../db/schema.js';
+import type { SoftConflict, TimeOffConflict, UnavailabilityConflict } from '../../shared/types.js';
+import { overlapError } from './http.js';
+import { hhmm, type ShiftRow } from './serialize.js';
+import { clockToMinutes, localDaySegments } from './time.js';
 
 const endExpr = sql`(${shifts.startTime} + (round(${shifts.durationHours} * 60) * interval '1 minute'))`;
 

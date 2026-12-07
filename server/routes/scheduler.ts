@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { getDb } from '../db/client';
-import type { SchedulerCommitInput, SchedulerPreviewInput } from '../../shared/types';
-import { badRequest, body, manager, tz, type AppEnv } from '../lib/http';
-import { commitScheduleTx, parseAssignments, parseWeekStart, previewSchedule } from '../lib/scheduler';
+import { getDb } from '../db/client.js';
+import type { SchedulerCommitInput, SchedulerPreviewInput } from '../../shared/types.js';
+import { badRequest, body, manager, tz, type AppEnv } from '../lib/http.js';
+import { commitScheduleTx, parseAssignments, parseWeekStart, previewSchedule } from '../lib/scheduler.js';
 
 export const schedulerRoutes = new Hono<AppEnv>();
 

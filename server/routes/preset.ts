@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { getDb, type DbOrTx } from '../db/client';
-import { presetTemplate, roles } from '../db/schema';
-import type { PresetRoleRequirement, PresetShift, PresetTemplate, PutPresetInput } from '../../shared/types';
-import { badRequest, body, manager, type AppEnv } from '../lib/http';
-import { DAY_NAMES, clockToMinutes } from '../lib/time';
-import { sortPresetShifts } from '../lib/scheduler';
+import { getDb, type DbOrTx } from '../db/client.js';
+import { presetTemplate, roles } from '../db/schema.js';
+import type { PresetRoleRequirement, PresetShift, PresetTemplate, PutPresetInput } from '../../shared/types.js';
+import { badRequest, body, manager, type AppEnv } from '../lib/http.js';
+import { DAY_NAMES, clockToMinutes } from '../lib/time.js';
+import { sortPresetShifts } from '../lib/scheduler.js';
 
 type PresetRow = typeof presetTemplate.$inferSelect;
 

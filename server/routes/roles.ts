@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { getDb, type DbOrTx } from '../db/client';
-import { people, personRoles, presetTemplate, roles, shifts } from '../db/schema';
-import type { CreateRoleInput, OkResult, Person, Role, SetRolePeopleInput, UpdateRoleInput } from '../../shared/types';
-import { HttpError, badRequest, body, isUuid, manager, notFound, type AppEnv } from '../lib/http';
-import { toRole, type RoleRow } from '../lib/serialize';
-import { byName, loadPeople } from '../lib/shifts/directory';
-import { normalizeTasks, remapTasks, sameList } from '../lib/shifts/tasks';
+import { getDb, type DbOrTx } from '../db/client.js';
+import { people, personRoles, presetTemplate, roles, shifts } from '../db/schema.js';
+import type { CreateRoleInput, OkResult, Person, Role, SetRolePeopleInput, UpdateRoleInput } from '../../shared/types.js';
+import { HttpError, badRequest, body, isUuid, manager, notFound, type AppEnv } from '../lib/http.js';
+import { toRole, type RoleRow } from '../lib/serialize.js';
+import { byName, loadPeople } from '../lib/shifts/directory.js';
+import { normalizeTasks, remapTasks, sameList } from '../lib/shifts/tasks.js';
 
 export const rolesRoutes = new Hono<AppEnv>();
 

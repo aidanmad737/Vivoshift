@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import type { DbOrTx } from '../db/client';
-import { notifications, people } from '../db/schema';
-import type { NotificationType } from '../../shared/types';
+import type { DbOrTx } from '../db/client.js';
+import { notifications, people } from '../db/schema.js';
+import type { NotificationType } from '../../shared/types.js';
 
 export interface NotificationInput {
   type: NotificationType;

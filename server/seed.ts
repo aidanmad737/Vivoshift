@@ -1,7 +1,7 @@
 // `npm run db:seed`: truncate every table and load the Demo Bistro data.
 // Local weeks and times use SEED_TZ, or this machine's timezone when it is not set.
-import { getDb } from './db/client';
-import { defaultSeedTz, runSeed } from './seed/data';
+import { getDb } from './db/client.js';
+import { defaultSeedTz, runSeed } from './seed/data.js';
 
 async function main() {
   const tz = defaultSeedTz();

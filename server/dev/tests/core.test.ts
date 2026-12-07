@@ -1,7 +1,7 @@
 // Smoke test for people / roles / shifts / conflicts routes.
 // Run: npx tsx server/dev/tests/core.test.ts
 import { and, eq } from 'drizzle-orm';
-import { setupTestApp } from '../testApp';
+import { setupTestApp } from '../testApp.js';
 import {
   conversationMembers,
   conversations,
@@ -14,7 +14,7 @@ import {
   shifts,
   timeOffRequests,
   unavailability,
-} from '../../db/schema';
+} from '../../db/schema.js';
 import type {
   ConflictCheckResult,
   CreateShiftsResult,
@@ -24,7 +24,7 @@ import type {
   SoftConflictErrorBody,
   BulkDeleteShiftsResult,
   ClearWeekResult,
-} from '../../../shared/types';
+} from '../../../shared/types.js';
 
 let failures = 0;
 let passes = 0;

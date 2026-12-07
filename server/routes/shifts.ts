@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
-import { getDb, type Tx } from '../db/client';
-import { roles, shifts } from '../db/schema';
+import { getDb, type Tx } from '../db/client.js';
+import { roles, shifts } from '../db/schema.js';
 import type {
   BulkDeleteShiftsInput,
   BulkDeleteShiftsResult,
@@ -15,14 +15,14 @@ import type {
   SoftConflict,
   ToggleTaskInput,
   UpdateShiftInput,
-} from '../../shared/types';
-import { badRequest, body, forbidden, isUuid, manager, me, notFound, softConflictError, tz, type AppEnv } from '../lib/http';
-import { assertNoOverlap, findSoftConflicts } from '../lib/conflicts';
-import { shiftEnd, toShift, type ShiftRow } from '../lib/serialize';
-import { dayjs, overlaps, endFrom } from '../lib/time';
-import { namesById, rolesById } from '../lib/shifts/directory';
-import { fitTasks, resetTasks } from '../lib/shifts/tasks';
-import { notifyRemoved, notifyScheduled, notifyUpdated } from '../lib/shifts/notifications';
+} from '../../shared/types.js';
+import { badRequest, body, forbidden, isUuid, manager, me, notFound, softConflictError, tz, type AppEnv } from '../lib/http.js';
+import { assertNoOverlap, findSoftConflicts } from '../lib/conflicts.js';
+import { shiftEnd, toShift, type ShiftRow } from '../lib/serialize.js';
+import { dayjs, overlaps, endFrom } from '../lib/time.js';
+import { namesById, rolesById } from '../lib/shifts/directory.js';
+import { fitTasks, resetTasks } from '../lib/shifts/tasks.js';
+import { notifyRemoved, notifyScheduled, notifyUpdated } from '../lib/shifts/notifications.js';
 
 export const shiftsRoutes = new Hono<AppEnv>();
 

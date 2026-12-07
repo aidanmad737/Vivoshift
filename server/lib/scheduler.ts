@@ -1,18 +1,18 @@
 // Auto Schedule (spec 6.5): a deterministic, pure algorithm plus DB loader and a transactional commit helper.
 import { and, eq, gte, gt, inArray, lt, sql } from 'drizzle-orm';
-import type { DbOrTx } from '../db/client';
-import { people, personRoles, presetTemplate, roles, shifts, timeOffRequests, unavailability } from '../db/schema';
+import type { DbOrTx } from '../db/client.js';
+import { people, personRoles, presetTemplate, roles, shifts, timeOffRequests, unavailability } from '../db/schema.js';
 import type {
   PresetShift,
   SchedulerAssignment,
   SchedulerCommitInput,
   SchedulerCommitResult,
   SchedulerPreviewResult,
-} from '../../shared/types';
-import { badRequest, isUuid, overlapError } from './http';
-import { notify } from './notify';
-import { toShift, type ShiftRow } from './serialize';
-import { DAY_NAMES, clockToMinutes, dayjs, localDaySegments, overlaps, endFrom } from './time';
+} from '../../shared/types.js';
+import { badRequest, isUuid, overlapError } from './http.js';
+import { notify } from './notify.js';
+import { toShift, type ShiftRow } from './serialize.js';
+import { DAY_NAMES, clockToMinutes, dayjs, localDaySegments, overlaps, endFrom } from './time.js';
 
 // ---------------------------------------------------------------------------
 // Week helpers

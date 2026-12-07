@@ -1,8 +1,8 @@
 // Smoke test for server/routes/conversations.ts. Run: npx tsx server/dev/tests/chat.test.ts
 import { eq } from 'drizzle-orm';
-import { setupTestApp } from '../testApp';
-import { conversationMembers, conversations, messages, notifications, people } from '../../db/schema';
-import type { ConversationSummary, Message, MessagesPage, OkResult } from '../../../shared/types';
+import { setupTestApp } from '../testApp.js';
+import { conversationMembers, conversations, messages, notifications, people } from '../../db/schema.js';
+import type { ConversationSummary, Message, MessagesPage, OkResult } from '../../../shared/types.js';
 
 let failures = 0;
 let passes = 0;

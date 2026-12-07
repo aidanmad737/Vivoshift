@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { asc, eq, sql } from 'drizzle-orm';
-import { getDb, type DbOrTx } from '../db/client';
+import { getDb, type DbOrTx } from '../db/client.js';
 import {
   conversationMembers,
   conversations,
@@ -15,9 +15,9 @@ import {
   swapRequests,
   timeOffRequests,
   unavailability,
-} from '../db/schema';
-import type { ExportData, OkResult, Organization, UpdateOrganizationInput } from '../../shared/types';
-import { HttpError, badRequest, body, manager, tz, type AppEnv } from '../lib/http';
+} from '../db/schema.js';
+import type { ExportData, OkResult, Organization, UpdateOrganizationInput } from '../../shared/types.js';
+import { HttpError, badRequest, body, manager, tz, type AppEnv } from '../lib/http.js';
 import {
   toNotification,
   toOrganization,
@@ -27,8 +27,8 @@ import {
   toTimeOff,
   toUnavailability,
   type OrgRow,
-} from '../lib/serialize';
-import { runSeed, truncateAll } from '../seed/data';
+} from '../lib/serialize.js';
+import { runSeed, truncateAll } from '../seed/data.js';
 
 /** The single organization row, created as 'My Restaurant' when missing. */
 export async function getOrCreateOrg(db: DbOrTx): Promise<OrgRow> {

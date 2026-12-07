@@ -1,9 +1,9 @@
 // "Schedule Updated" notifications (spec section 9) for manager shift writes.
 // All dates are rendered in the acting manager's timezone (X-Timezone).
-import type { DbOrTx } from '../../db/client';
-import { notify } from '../notify';
-import { shiftEnd, type ShiftRow } from '../serialize';
-import { dayjs, fmt } from '../time';
+import type { DbOrTx } from '../../db/client.js';
+import { notify } from '../notify.js';
+import { shiftEnd, type ShiftRow } from '../serialize.js';
+import { dayjs, fmt } from '../time.js';
 
 const TITLE = 'Schedule Updated';
 const TYPE = 'schedule_updated' as const;

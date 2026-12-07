@@ -1,18 +1,18 @@
 import { Hono } from 'hono';
 import { and, asc, eq, ne } from 'drizzle-orm';
-import { getDb } from '../db/client';
-import { people, unavailability } from '../db/schema';
-import { badRequest, body, forbidden, HttpError, isUuid, me, notFound, type AppEnv } from '../lib/http';
-import { hhmm, toUnavailability } from '../lib/serialize';
-import { clockToMinutes } from '../lib/time';
-import { optionalText } from './timeOff';
+import { getDb } from '../db/client.js';
+import { people, unavailability } from '../db/schema.js';
+import { badRequest, body, forbidden, HttpError, isUuid, me, notFound, type AppEnv } from '../lib/http.js';
+import { hhmm, toUnavailability } from '../lib/serialize.js';
+import { clockToMinutes } from '../lib/time.js';
+import { optionalText } from './timeOff.js';
 import type {
   CreateUnavailabilityInput,
   OkResult,
   Person,
   Unavailability,
   UpdateUnavailabilityInput,
-} from '../../shared/types';
+} from '../../shared/types.js';
 
 export const unavailabilityRoutes = new Hono<AppEnv>();
 

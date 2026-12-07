@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
-import { getDb } from '../db/client';
-import { conversationMembers, messages, notifications, swapRequests, timeOffRequests } from '../db/schema';
-import { me, type AppEnv } from '../lib/http';
-import type { Badges } from '../../shared/types';
+import { getDb } from '../db/client.js';
+import { conversationMembers, messages, notifications, swapRequests, timeOffRequests } from '../db/schema.js';
+import { me, type AppEnv } from '../lib/http.js';
+import type { Badges } from '../../shared/types.js';
 
 export const badgesRoutes = new Hono<AppEnv>();
 

@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { getDb } from '../db/client';
-import { notifications } from '../db/schema';
-import { isUuid, me, notFound, type AppEnv } from '../lib/http';
-import { toNotification } from '../lib/serialize';
-import type { AppNotification, OkResult } from '../../shared/types';
+import { getDb } from '../db/client.js';
+import { notifications } from '../db/schema.js';
+import { isUuid, me, notFound, type AppEnv } from '../lib/http.js';
+import { toNotification } from '../lib/serialize.js';
+import type { AppNotification, OkResult } from '../../shared/types.js';
 
 export const notificationsRoutes = new Hono<AppEnv>();
 

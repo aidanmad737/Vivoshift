@@ -1,14 +1,14 @@
-import { endFrom } from '../lib/time';
+import { endFrom } from '../lib/time.js';
 import { Hono } from 'hono';
-import { getDb } from '../db/client';
+import { getDb } from '../db/client.js';
 import type {
   ConflictCheckInput,
   ConflictCheckResult,
   TimeOffConflict,
   UnavailabilityConflict,
-} from '../../shared/types';
-import { badRequest, body, isUuid, tz, type AppEnv } from '../lib/http';
-import { findSoftConflicts } from '../lib/conflicts';
+} from '../../shared/types.js';
+import { badRequest, body, isUuid, tz, type AppEnv } from '../lib/http.js';
+import { findSoftConflicts } from '../lib/conflicts.js';
 
 export const conflictsRoutes = new Hono<AppEnv>();
 

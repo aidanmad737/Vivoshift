@@ -4,7 +4,7 @@ import { Pool, neonConfig } from '@neondatabase/serverless';
 import { PGlite } from '@electric-sql/pglite';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import ws from 'ws';
-import * as schema from './schema';
+import * as schema from './schema.js';
 
 export type Db = NeonDatabase<typeof schema>;
 /** A db handle or an open transaction; both expose the same query builder. */
