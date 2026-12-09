@@ -78,3 +78,4 @@ docs/lab/            Lab evidence: test output, refusal messages, REPORT.md
 - All times are stored in UTC and shown in the browser's local time. The browser sends its timezone in `X-Timezone`, and weekly unavailability is checked in that zone.
 - Data refreshes by polling (chat thread every 4s, lists and badges every 15s) and on window focus.
 - Settings has JSON export/import for backup, and **Reset demo data** to reload the seed.
+- Known issue: the overtime flag does not work yet. An employee over 40 hours in a week (for example 42 hours) shows no overtime flag anywhere, no warning when the shift is created, and nothing on the home page, schedule, or hours summary. The hours total itself is correct.
