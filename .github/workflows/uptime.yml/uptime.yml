@@ -1,0 +1,40 @@
+# Checks the live site's health endpoint on a schedule and opens an issue
+# assigned to Ava if the site is down, so a named person gets alerted.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Check health endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health
+        run: |
+          code=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 20 https://vivoshift.vercel.app/api/health)
+          echo "HTTP $code"
+          cat /tmp/health.json
+          test "$code" = "200"
+          grep -q '"status":"ok"' /tmp/health.json
+
+      - name: Open an issue if the site is down
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh issue list --state open --search "Vivoshift health check failed" --json number --jq 'length' | grep -q '^0$'; then
+            gh issue create \
+              --title "Vivoshift health check failed" \
+              --body "The scheduled health check for https://vivoshift.vercel.app/api/health failed. See the failing Uptime run for details." \
+              --assignee avareiward-prog
+          else
+            echo "An open health-check issue already exists; not opening another."
+          fi
